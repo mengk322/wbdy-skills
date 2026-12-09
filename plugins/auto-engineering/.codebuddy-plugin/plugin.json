@@ -1,0 +1,278 @@
+{
+  "name": "auto-engineering",
+  "version": "1.0.0",
+  "description": "Automotive engineering expert team: architecture, safety, testing, vehicle systems, ADAS and knowledge base",
+  "author": {
+    "name": "WorkBuddy User",
+    "email": "user@example.com"
+  },
+  "agents": [
+    "./agents/auto-engineering-team-lead.md",
+    "./agents/arch-platform-engineer.md",
+    "./agents/safety-compliance-engineer.md",
+    "./agents/test-diagnosis-engineer.md",
+    "./agents/vehicle-energy-engineer.md",
+    "./agents/adas-connection-engineer.md",
+    "./agents/knowledge-process-engineer.md"
+  ],
+  "skills": [
+    "./skills/ac-adas",
+    "./skills/ac-advanced-materials",
+    "./skills/ac-automotive-adas",
+    "./skills/ac-automotive-ai-ecu",
+    "./skills/ac-automotive-china-l2-adas-compliance",
+    "./skills/ac-automotive-china-l3-ads-compliance",
+    "./skills/ac-automotive-china-parking-compliance",
+    "./skills/ac-automotive-china-standards-overview",
+    "./skills/ac-automotive-cybersecurity",
+    "./skills/ac-automotive-dfm-benchmarking",
+    "./skills/ac-automotive-diagnostics",
+    "./skills/ac-automotive-e2e-safety-analysis",
+    "./skills/ac-automotive-ecu-systems",
+    "./skills/ac-automotive-hpc",
+    "./skills/ac-automotive-ml",
+    "./skills/ac-automotive-powertrain-chassis",
+    "./skills/ac-automotive-protocols",
+    "./skills/ac-automotive-safety",
+    "./skills/ac-automotive-scenario-driven-testing",
+    "./skills/ac-automotive-sdv",
+    "./skills/ac-automotive-sotif-audit",
+    "./skills/ac-automotive-sotif-hazard-scenario",
+    "./skills/ac-automotive-sotif-highway-testing",
+    "./skills/ac-automotive-v2x",
+    "./skills/ac-automotive-workflow",
+    "./skills/ac-automotive-zonal",
+    "./skills/ac-autosar",
+    "./skills/ac-battery",
+    "./skills/ac-battery-lifecycle",
+    "./skills/ac-calibration",
+    "./skills/ac-charging-infrastructure",
+    "./skills/ac-china-standards",
+    "./skills/ac-cloud-native",
+    "./skills/ac-cockpit-interior",
+    "./skills/ac-crash-avoidance",
+    "./skills/ac-diagnostics",
+    "./skills/ac-driver-monitoring",
+    "./skills/ac-dynamics",
+    "./skills/ac-embedded",
+    "./skills/ac-ev-tools",
+    "./skills/ac-hardware-safety",
+    "./skills/ac-hil-sil",
+    "./skills/ac-hydrogen-fuelcell",
+    "./skills/ac-infotainment",
+    "./skills/ac-knowledge-base",
+    "./skills/ac-kubernetes",
+    "./skills/ac-logging",
+    "./skills/ac-manufacturing",
+    "./skills/ac-mbd",
+    "./skills/ac-middleware",
+    "./skills/ac-network",
+    "./skills/ac-occupant-safety",
+    "./skills/ac-oem-decision-making",
+    "./skills/ac-project-management",
+    "./skills/ac-qnx",
+    "./skills/ac-quantum-computing",
+    "./skills/ac-regulatory-compliance",
+    "./skills/ac-retail-aftermarket",
+    "./skills/ac-safety-analysis",
+    "./skills/ac-satellite-connectivity",
+    "./skills/ac-security",
+    "./skills/ac-sotif",
+    "./skills/ac-testing",
+    "./skills/ac-uam-evtol",
+    "./skills/aca-adas",
+    "./skills/aca-ai-ecu",
+    "./skills/aca-automotive-workflow",
+    "./skills/aca-autosar",
+    "./skills/aca-battery",
+    "./skills/aca-calibration",
+    "./skills/aca-china-compliance",
+    "./skills/aca-cloud",
+    "./skills/aca-cockpit",
+    "./skills/aca-core",
+    "./skills/aca-cybersecurity",
+    "./skills/aca-diagnostics",
+    "./skills/aca-ev-systems",
+    "./skills/aca-functional-safety",
+    "./skills/aca-hardware-safety",
+    "./skills/aca-hpc-platform",
+    "./skills/aca-kubernetes",
+    "./skills/aca-logging",
+    "./skills/aca-mbd",
+    "./skills/aca-ml-analytics",
+    "./skills/aca-oem",
+    "./skills/aca-orchestration",
+    "./skills/aca-powertrain-chassis",
+    "./skills/aca-product-owner",
+    "./skills/aca-project-management",
+    "./skills/aca-qnx",
+    "./skills/aca-safety",
+    "./skills/aca-sdv-platform",
+    "./skills/aca-security",
+    "./skills/aca-services",
+    "./skills/aca-sotif",
+    "./skills/aca-specialists",
+    "./skills/aca-testing",
+    "./skills/aca-tier1",
+    "./skills/aca-tier2",
+    "./skills/aca-tier3",
+    "./skills/aca-toolchain",
+    "./skills/aca-tools",
+    "./skills/aca-v2x",
+    "./skills/aca-vehicle-systems",
+    "./skills/aca-zonal-architecture"
+  ],
+  "expertType": "team",
+  "agentName": "auto-engineering-team-lead",
+  "teamInfo": {
+    "leadAgent": "auto-engineering-team-lead",
+    "memberAgents": [
+      "arch-platform-engineer",
+      "safety-compliance-engineer",
+      "test-diagnosis-engineer",
+      "vehicle-energy-engineer",
+      "adas-connection-engineer",
+      "knowledge-process-engineer"
+    ]
+  },
+  "displayName": {
+    "en": "Automotive Engineering Team",
+    "zh": "汽车工程专家团"
+  },
+  "profession": {
+    "en": "Automotive Engineering Team",
+    "zh": "汽车工程专家团"
+  },
+  "displayDescription": {
+    "en": "A multi-role automotive engineering team covering E/E architecture, functional safety, SOTIF, testing, vehicle systems, ADAS and engineering knowledge.",
+    "zh": "六位汽车领域专家协同，覆盖电子电气架构、功能安全、测试诊断、整车系统与需求工程，支撑研发合规分析。"
+  },
+  "avatar": "avatars/team.png",
+  "categoryId": "02-Engineering",
+  "defaultInitPrompt": {
+    "zh": "我要分析一个汽车电子系统，请帮我组建团队并给出分析路径。",
+    "en": "I need to analyze an automotive electronic system. Please assemble the team and propose an analysis path."
+  },
+  "plugin": "auto-engineering",
+  "tags": [
+    {
+      "en": "E/E Architecture",
+      "zh": "电子电气架构"
+    },
+    {
+      "en": "Functional Safety",
+      "zh": "功能安全合规"
+    },
+    {
+      "en": "Vehicle Systems",
+      "zh": "整车系统"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "zh": "我要分析一个汽车电子系统，请帮我组建团队并给出分析路径。",
+      "en": "I need to analyze an automotive electronic system. Please assemble the team and propose an analysis path."
+    },
+    {
+      "zh": "把这份客户规范整理成 ASPICE 需求并做双向追溯。",
+      "en": "Turn this customer specification into ASPICE requirements with bidirectional traceability."
+    },
+    {
+      "zh": "按 AUTOSAR 视角分析这个控制流和信号流，指出风险。",
+      "en": "Analyze this control flow and signal flow from an AUTOSAR perspective and flag risks."
+    }
+  ],
+  "members": [
+    {
+      "id": "auto-engineering-team-lead",
+      "displayName": {
+        "en": "Qi",
+        "zh": "齐驾驰"
+      },
+      "profession": {
+        "en": "Chief Vehicle Engineer",
+        "zh": "整车总师"
+      },
+      "avatar": "avatars/auto-engineering-team-lead.png",
+      "role": "lead"
+    },
+    {
+      "id": "arch-platform-engineer",
+      "displayName": {
+        "en": "Gao",
+        "zh": "高见远"
+      },
+      "profession": {
+        "en": "Architecture & Platform Lead",
+        "zh": "架构平台总师"
+      },
+      "avatar": "avatars/arch-platform-engineer.png",
+      "role": "member"
+    },
+    {
+      "id": "safety-compliance-engineer",
+      "displayName": {
+        "en": "Yan",
+        "zh": "严守安"
+      },
+      "profession": {
+        "en": "Safety & Compliance Director",
+        "zh": "安全合规总监"
+      },
+      "avatar": "avatars/safety-compliance-engineer.png",
+      "role": "member"
+    },
+    {
+      "id": "test-diagnosis-engineer",
+      "displayName": {
+        "en": "Bi",
+        "zh": "毕验明"
+      },
+      "profession": {
+        "en": "Test & Diagnosis Lead",
+        "zh": "测试诊断总师"
+      },
+      "avatar": "avatars/test-diagnosis-engineer.png",
+      "role": "member"
+    },
+    {
+      "id": "vehicle-energy-engineer",
+      "displayName": {
+        "en": "Lu",
+        "zh": "陆行健"
+      },
+      "profession": {
+        "en": "Vehicle & Energy Lead",
+        "zh": "整车能量总师"
+      },
+      "avatar": "avatars/vehicle-energy-engineer.png",
+      "role": "member"
+    },
+    {
+      "id": "adas-connection-engineer",
+      "displayName": {
+        "en": "Shen",
+        "zh": "沈知驾"
+      },
+      "profession": {
+        "en": "ADAS & Connectivity Lead",
+        "zh": "智能驾驶总师"
+      },
+      "avatar": "avatars/adas-connection-engineer.png",
+      "role": "member"
+    },
+    {
+      "id": "knowledge-process-engineer",
+      "displayName": {
+        "en": "Gu",
+        "zh": "顾全典"
+      },
+      "profession": {
+        "en": "Knowledge Engineering Lead",
+        "zh": "知识工程主管"
+      },
+      "avatar": "avatars/knowledge-process-engineer.png",
+      "role": "member"
+    }
+  ]
+}
