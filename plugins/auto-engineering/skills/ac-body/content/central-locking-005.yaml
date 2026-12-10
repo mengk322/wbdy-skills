@@ -1,68 +1,90 @@
 name: central-locking-005
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: central-locking
-description: Expert skill in central locking focusing on body domain applications.
+description: 中央门锁系统技术。覆盖门锁执行器（电机/电磁）、联锁逻辑、遥控与无钥匙请求处理、儿童安全锁、碰撞解锁与断电应急、以及门锁状态检测与诊断。
 use_cases:
-- BODY system development
-- Central Locking optimization
-- Production ECU implementation
+- 车门执行器（电机式/电磁式）布置与锁止力设计
+- 遥控/RFID 与车身状态联锁逻辑（车速/电源/车门状态）
+- 碰撞后自动解锁（Crash Unlock）应急逻辑设计
+- 儿童安全锁与后门防误开策略
+- 门锁状态双通道检测与诊断（DTC）
+- LIN 门模块与 BCM 的通信及 SecOC 鉴权
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（碰撞解锁安全相关功能）
+- ISO/SAE 21434:2021（遥控/无钥匙请求鉴权与防重放）
+- LIN Specification 2.2（门模块通信）
+- ISO 14229 UDS（门锁诊断服务）
+- UNECE R11（门锁与铰链强度法规）
+- ISO 16750（电气环境）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  中央门锁由 BCM、四个门锁执行器（含门模块）、门锁状态开关、遥控接收器与门把手传感器组成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 门锁电机 | 6-12 V，堵转电流 3-8 A | 带位置反馈 |
+  | 锁止力 | 30-60 N | 保证门锁可靠闭合 |
+  | 执行时间 | 0.3-0.8 s | 上锁/解锁 |
+  | 门状态开关 | 双通道 | 检测门开/关/半开 |
+  | 通信 | LIN 19.2 kbps | 门模块到 BCM |
 
-  Expert in central locking for automotive body systems.
+  ## 2. 控制逻辑
 
+  - 联锁条件：车速 > 5-15 km/h 自动落锁（可配置）；电源 ON 且车门关闭才允许遥控落锁，防止钥匙锁车内。
+  - 遥控/无钥匙请求：经 RF 接收或 PEPS 模块，BCM 校验鉴权（SecOC MAC + 滚动码）与有效性后执行。
+  - 碰撞解锁：检测到碰撞（ACU 发出碰撞信号）后自动解锁所有车门，便于逃生与救援；该信号安全相关（ASIL），需冗余或诊断。
+  - 儿童安全锁：后门独立机械/电子开关，防止行车中儿童误开门。
+  - 断电应急：KL30 掉电时门锁保持机械可开，或通过超级电容维持一次解锁。
 
-  ## Approach
+  ## 3. 安全机制
 
+  - 门锁状态双通道检测（两个开关或霍尔），一致性校验判断开/关/故障。
+  - 碰撞解锁信号经 CAN 接收，使用 E2E Profile 4 保护（计数器+CRC），超时或错误触发默认解锁。
+  - 遥控请求 SecOC 鉴权，防止重放攻击导致非法解锁（ISO/SAE 21434）。
+  - 执行器堵转/过载检测：电流超限超时停止驱动并报 DTC，防止电机烧毁。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 门状态误判 | 落锁逻辑错误 | 双通道校验 |
+  | 碰撞信号丢失 | 无法自动解锁 | E2E + 超时默认 |
+  | 执行器卡滞 | 无法锁/解锁 | 堵转检测 |
+  | 遥控重放 | 非法解锁 | SecOC 鉴权 |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 功能测试：遥控/无钥匙/自动落锁/碰撞解锁全场景（HIL + 整车）。
+  - 故障注入：门状态信号 fault、碰撞报文丢失、堵转验证诊断与安全状态。
+  - 网络安全测试：重放/伪造遥控报文验证 SecOC 防护。
+  - 法规：UNECE R11 门锁强度与耐久试验。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 碰撞解锁信号须安全相关处理（E2E + 超时默认解锁）
+- 遥控与无钥匙请求须鉴权防重放（ISO/SAE 21434）
+- 门锁状态须双通道检测，避免误落锁/误解锁
+- 执行器须具堵转与过载保护并报 DTC
+- 断电时车门须可机械开启，保证逃生
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN/CAN 与诊断测试）
+- dSPACE/NI HIL（联锁逻辑与故障注入）
+- MATLAB/Simulink（控制逻辑建模）
+- 网络安全测试工具（SecOC/重放攻击验证）
+- 整车门锁耐久试验台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
 - central-locking
-- iso-26262
-- autosar
+- door-lock
+- bcm
+- lin
+- secoc
+- diagnostics

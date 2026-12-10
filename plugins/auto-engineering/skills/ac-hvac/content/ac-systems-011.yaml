@@ -1,68 +1,87 @@
 name: ac-systems-011
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: ac-systems
-description: Expert skill in ac systems focusing on hvac domain applications.
+description: 汽车空调制冷系统技术。覆盖蒸汽压缩制冷循环、压缩机（定排量/变排量/电动）、冷凝器与蒸发器、膨胀阀/节流管、制冷剂（R134a/R1234yf/CO2）与控制策略。
 use_cases:
-- HVAC system development
-- Ac Systems optimization
-- Production ECU implementation
+- 蒸汽压缩制冷循环（压缩机-冷凝器-膨胀-蒸发器）设计
+- 压缩机选型（定排量/变排量/电动涡旋）与排量控制
+- R134a/R1234yf/CO2(R744) 制冷剂特性与系统匹配
+- 膨胀阀 TXV/节流管与过热度控制
+- 制冷量/COP 计算与工况（环境温度/负荷）标定
+- 空调系统诊断（压力/温度/泄漏）与法规合规
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 15022（道路车辆空调舒适性，适用参考）
+- SAE J639（汽车空调安全标准，制冷剂）
+- UNECE R100（电动车辆安全，含电动压缩机高压）
+- ISO 16750（电气环境）
+- ISO/SAE 21434:2021（电动压缩机通信安全）
+- ASHRAE Handbook（制冷循环基础）
+instructions: |
+  ## 1. 制冷循环原理
 
-  ## Core Competencies
+  汽车空调采用蒸汽压缩循环：压缩机（低压气→高压气）→ 冷凝器（放热液化）→ 膨胀阀（节流降压）→ 蒸发器（吸热气化制冷）→ 回压缩机。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 压缩机排量 | 定排量 100-200 cc / 变排量 | 电动压缩机 30-80 cc |
+  | 冷凝温度 | 40-60 °C | 环境 + 10-20 °C |
+  | 蒸发温度 | 0-10 °C | 出风 5-15 °C |
+  | 高压侧压力 | 1.0-2.5 MPa | 视制冷剂/工况 |
+  | 低压侧压力 | 0.15-0.4 MPa | 过热度控制 |
+  | 制冷量 | 3-8 kW | 乘用车 |
 
-  Expert in ac systems for automotive hvac systems.
+  ## 2. 制冷剂
 
+  - R134a：传统制冷剂，GWP=1430，逐步淘汰。
+  - R1234yf：低 GWP=4，易燃（A2L），需泄漏检测与防火设计（SAE J639）。
+  - CO2（R744）：GWP=1，高压（10-15 MPa），跨临界循环，效率高但系统耐压要求高。
+  - 充注量：R134a 典型 400-800 g，R1234yf 略少，CO2 约 300-600 g。
 
-  ## Approach
+  ## 3. 部件与控制
 
+  - 压缩机：定排量（电磁离合器启停）或变排量（斜盘式，连续调节排量）；电动车用电动涡旋压缩机（高压 300-600 V，无级调速）。
+  - 膨胀阀：热力膨胀阀（TXV）感知过热度自动调节，或电子膨胀阀（EXV）精确控制；节流管（Orifice）简单不可调。
+  - 蒸发器：控制过热度（典型 5-10 K），防止液态制冷剂回压缩机（液击）与蒸发器结冰。
+  - 冷凝器：风冷，风扇与车速相关；高压保护（压力开关）与冷凝风扇控制。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 控制策略
 
-  2. Design solution following AUTOSAR patterns
+  - 根据设定温度、车内/外温度、日照、乘员数计算所需制冷量，调节压缩机排量/转速与风量。
+  - 内循环/外循环切换（快速降温用内循环，空气品质用外循环）。
+  - 变排量压缩机通过阀片调节，避免频繁启停，提高舒适性与能效（COP 典型 2-4）。
+  - 能量管理：与发动机/电池协同（电动压缩机功率 1-5 kW），低电量时降额。
 
-  3. Implement with safety and security considerations
+  ## 5. 诊断与验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 压力/温度传感器监测，异常高压/低压报 DTC；制冷剂泄漏检测（R1234yf 需泄漏传感器）。
+  - 性能试验：焓差实验室测量制冷量/COP；整车降温试验（环境舱）。
+  - 环境可靠性（ISO 16750）与高压安全（UNECE R100，电动压缩机）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 制冷剂须符合 SAE J639 安全要求（R1234yf 易燃/CO2 高压）
+- 膨胀阀须控制过热度 5-10 K，防止液击与蒸发器结冰
+- 高压/低压保护须可靠，异常压力报 DTC 并保护压缩机
+- 电动压缩机须满足高压安全（UNECE R100）与通信鉴权
+- 制冷量/COP 须经焓差试验与整车降温试验验证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ASHRAE/制冷循环仿真工具（如 CoolPack/EES）
+- 焓差实验室（制冷量/COP 测试）
+- 环境舱（整车降温试验）
+- Vector CANoe（电动压缩机通信与诊断）
+- 压力/温度数据采集系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
 - ac-systems
-- iso-26262
-- autosar
+- refrigeration
+- compressor
+- r1234yf
+- co2
+- thermal

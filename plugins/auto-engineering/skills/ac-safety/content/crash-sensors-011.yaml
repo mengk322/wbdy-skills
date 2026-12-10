@@ -1,68 +1,92 @@
 name: crash-sensors-011
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: crash-sensors
-description: Expert skill in crash sensors focusing on safety domain applications.
+description: 碰撞传感器技术与信号处理。覆盖 MEMS 加速度传感器、门腔压力传感器、卫星传感器布置、信号调理与自检、碰撞波形特征提取，以及 ASIL-D 传感器冗余与 plausibility 诊断设计。
 use_cases:
-- SAFETY system development
-- Crash Sensors optimization
-- Production ECU implementation
+- 前向/侧向卫星加速度传感器的整车布置与安装角度标定
+- 门腔压力传感器与加速度传感器的侧碰判别融合
+- MEMS 传感器信号调理（滤波/温补/零漂校正）与 ADC 采样设计
+- 传感器离线自检（自检线圈/偏置注入）与在线 plausibility 校验
+- 传感器 ASIL-D 冗余架构与失效降级策略
+- 传感器标定试验（冲击台/振动台）与法规符合性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（碰撞传感器 ASIL-D 功能安全）
+- UNECE R94（正面碰撞传感器要求）
+- UNECE R95（侧面碰撞传感器要求）
+- FMVSS 208（乘员保护传感器法规）
+- ISO 21448:2022 SOTIF（误触发防护）
+- AEC-Q100（车规半导体可靠性）
+instructions: |
+  ## 1. 传感器类型与布置
 
-  ## Core Competencies
+  | 传感器 | 测量范围 | 带宽 | 典型布置 | 用途 |
+  |---|---|---|---|---|
+  | 中央三轴加速度 | ±50 g | DC-2 kHz | 中央通道 ACU 内 | 主碰撞判别 |
+  | 前向卫星加速度 | ±100 g | DC-2 kHz | 前纵梁/前保横梁 | 前碰早期检测 |
+  | 侧向加速度 | ±100 g | DC-1 kHz | B 柱/门内 | 侧碰判别 |
+  | 门腔压力 | 0-150 kPa | DC-1 kHz | 门腔膜片 | 侧碰（响应快） |
+  | 座椅压力/occupant | 0-200 kg | DC-100 Hz | 座椅滑轨 | 乘员分类 |
 
+  布置要点：前向传感器靠近碰撞吸能区以提前感知；门压传感器响应快于加速度（冲击波先于结构传递），侧碰可争取 3-5 ms。
 
-  Expert in crash sensors for automotive safety systems.
+  ## 2. 信号调理链路
 
+  - 传感器输出：模拟电压（比例于加速度）或数字 SPI/PSI5。模拟信号经抗混叠滤波（截止 1-2 kHz）后由 12-16 bit ADC 采样，采样率 1-2 kHz。
+  - 温度补偿：MEMS 零偏随温度漂移，需查表补偿（典型 ±0.5 g 全温）。
+  - 零漂校准：上电自检与运行中持续估计零偏，超出阈值（如 ±2 g）报 DTC。
+  - 数字滤波：低通去噪 + 高通去重力分量，保留碰撞特征频段（10-500 Hz）。
 
-  ## Approach
+  ## 3. 碰撞判别算法
 
+  - 前碰：对纵向加速度积分得 ΔV，结合峰值加速度与波形能量；多判据与门限共同决策（典型触发 ΔV 15-25 km/h）。
+  - 侧碰：门压上升速率 + 侧向加速度 + B 柱加速度三判据；阈值判定 < 10-15 ms。
+  - 翻滚：独立 roll 速率传感器与角度积分，用于帘式气囊与翻滚保护（另见 rollover-protection）。
+  - 波形分类：区分正面/偏置/侧面/追尾/颠簸，避免非碰撞工况（如过减速带、碎石冲击）误触发。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制（ASIL-D）
 
-  2. Design solution following AUTOSAR patterns
+  - 双通道冗余：关键传感器采用两个独立敏感元件与独立 ADC，交叉校验一致性（偏差典型 10-15% 触发降级）。
+  - Safing 传感器：独立于主判据的低门限使能传感器，主判据与 safing 同时满足才允许点爆，防止单点误触发。
+  - 传感器自检：自检线圈/静电激励注入模拟加速度，验证传感链与 ADC 通路完整；周期在上电与运行中执行。
+  - 开路/短路检测：监测传感器供电与信号线，断线或短路到地/电源报故障并禁用相关判别。
+  - 失效降级：单传感器故障切换到冗余通道并降低判别灵敏度；双通道故障禁止点爆（安全状态）+ 点亮 SRS 灯 + 记录 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与验证
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 | 检测机制 |
+  |---|---|---|
+  | 零漂/偏置 | 误判/漏判 | 零偏监测+交叉校验 |
+  | 断线/短路 | 信号丢失 | 线路诊断 |
+  | 饱和 | 高 g 失真 | 量程监测 |
+  | 安装角度偏差 | 轴向串扰 | 标定+出厂校验 |
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：冲击台施加标准波形（半正弦/三角波）验证幅值与带宽；振动台验证抗振与零漂；温度箱验证温补；HIL 注入传感器故障验证诊断覆盖与 FTTI；整车碰撞试验验证判别准确性（误触发率与漏触发率）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 碰撞判别主判据与 safing 使能须独立，防止单点传感器故障误点爆
+- 传感器采样率不低于 1 kHz，侧碰判别时间须 < 15 ms
+- 全温范围零漂需补偿，超出阈值必须报 DTC 并降级
+- 冗余通道偏差超 10-15% 时须进入降级或安全状态
+- 传感器选型须满足 AEC-Q100 车规可靠性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（算法仿真与波形分析）
+- dSPACE/NI HIL（故障注入与实时仿真）
+- Vector CANoe（PSI5/SENT 总线仿真）
+- 冲击台/振动台/温度箱（标定与环境试验）
+- 示波器与频谱分析仪（信号完整性测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- crash-sensors
+- crash-sensor
+- accelerometer
+- mems
 - iso-26262
-- autosar
+- srs
+- safing

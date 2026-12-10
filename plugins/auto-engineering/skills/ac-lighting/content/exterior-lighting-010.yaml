@@ -1,68 +1,84 @@
 name: exterior-lighting-010
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: exterior-lighting
-description: Expert skill in exterior lighting focusing on lighting domain applications.
+description: 外部照明系统总览。覆盖前照灯（近/远光）、尾灯、示宽灯、雾灯、牌照灯等外部灯具的光学设计、配光法规、LED/HID 光源驱动、热管理与故障诊断。
 use_cases:
-- LIGHTING system development
-- Exterior Lighting optimization
-- Production ECU implementation
+- 外部灯具（前照灯/尾灯/雾灯/牌照灯）光学与结构设计
+- 近/远光配光（截止线/光强分布）与 ECE R48/R112 合规
+- LED/HID 光源驱动与热管理（散热/降额）设计
+- 灯具密封/防雾/耐候与材料（PC 灯罩）选型
+- 灯具开路/短路诊断与故障报警（Bulb Out）
+- 外部照明 EMC 与环境可靠性（ISO 16750）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R48（照明装置安装）
+- UNECE R112（非对称近光前照灯）
+- FMVSS 108（美国照明法规）
+- ISO 16750（电气环境）
+- CISPR 25（无线电骚扰）
+- ISO 14229 UDS（诊断服务）
+instructions: |
+  ## 1. 外部灯具组成
 
-  ## Core Competencies
+  | 灯具 | 光源 | 典型功率 | 法规 |
+  |---|---|---|---|
+  | 近光灯 | LED/HID/卤素 | 25-35 W | R112 截止线 |
+  | 远光灯 | LED/HID | 30-60 W | 光强上限 |
+  | 尾灯/制动灯 | LED | 5-15 W | R48 |
+  | 示宽灯 | LED | 2-5 W | 位置可见 |
+  | 雾灯 | 卤素/LED | 35-55 W | 低 installing |
+  | 牌照灯 | LED | 2-5 W | 均匀照明 |
 
+  ## 2. 光学设计
 
-  Expert in exterior lighting for automotive lighting systems.
+  - 近光：非对称光型（欧洲右行），有清晰截止线（明暗截止），避免对向眩目；光强分布满足 R112 各测试点（如 75R/50R/25L 等）。
+  - 远光：集中高亮光束，照射距离典型 100-200 m，中心光强受法规上限约束。
+  - 反射镜/透镜：抛物面反射镜 + 透镜聚焦，或全反射透镜（TIR）与光导；LED 阵列配合透镜实现光型。
+  - 尾灯：多面反射/光导均匀发光，制动灯亮度显著高于位置灯（典型 3-5 倍）。
 
+  ## 3. 光源驱动与热管理
 
-  ## Approach
+  - LED 恒流驱动（典型 350 mA-1 A），PWM 调光；HID 需高压启辉（2-5 kV）与稳流。
+  - 热管理：LED 结温控制（典型 < 85-125 °C），散热片/导热界面材料；过温降额（降低电流）保护寿命。
+  - 光衰补偿：LED 老化后光通量下降，可通过电流提升补偿（在热/寿命预算内）。
 
+  ## 4. 结构与可靠性
 
-  1. Analyze requirements against automotive standards
+  - 灯具密封（IP67 类）防进水/起雾，透气管/干燥剂；PC 灯罩耐 UV 与刮擦（硬涂）。
+  - 耐候：高低温/热冲击/湿热/盐雾（ISO 16750）与振动试验。
+  - 诊断：开路/短路检测（电流采样），故障报 DTC 与仪表提示（Bulb Out Warning）。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 验证
 
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 配光测试（暗室，R112/R48 各测试点）与光型一致性。
+  - 热测试（结温/光衰/降额）与环境可靠性（ISO 16750）。
+  - EMC（CISPR 25）与诊断测试。
+  - 密封/防雾试验（浸水/温差循环）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 近/远光配光须符合 UNECE R112/R48 各测试点要求
+- LED 须恒流驱动与热管理，过温降额保护寿命
+- 灯具须密封防雾并满足 ISO 16750 环境可靠性
+- 灯具故障须诊断（开路/短路）并报警提示
+- 须满足 CISPR 25 EMC 要求
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 配光测试系统（暗室/分布光度计）
+- 热成像与结温测试设备
+- Vector CANoe（诊断测试）
+- EMC 测试系统（CISPR 25）
+- 环境试验箱（高低温/湿热/盐雾）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - exterior-lighting
-- iso-26262
-- autosar
+- headlamp
+- taillamp
+- photometry
+- led-driver
+- ece-r112

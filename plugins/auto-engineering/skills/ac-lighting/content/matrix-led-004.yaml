@@ -1,68 +1,85 @@
 name: matrix-led-004
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: matrix-led
-description: Expert skill in matrix led focusing on lighting domain applications.
+description: 矩阵式 LED 前照灯技术。覆盖多分区 LED 阵列、独立像素控制、ADB 遮光实现、光型动态生成、热管理与故障像素检测、以及矩阵控制算法与 ECE 法规验证。
 use_cases:
-- LIGHTING system development
-- Matrix Led optimization
-- Production ECU implementation
+- 矩阵 LED 模组（分区/像素）光学与驱动架构
+- 独立像素/分区的 PWM 调光与光型动态生成
+- ADB 分区遮光（暗区形成）算法与目标跟踪
+- 矩阵热管理（局部过热/整体降额）
+- 故障像素检测与降级（坏点不影响整体功能）
+- 矩阵 LED 配光与 ADB 法规（ECE R123/R48）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R123（AFS 自适应前照灯）
+- UNECE R48（照明装置安装）
+- UNECE R152（ADB/AEBS 相关）
+- ISO 21448 SOTIF（ADB 遮光误/漏）
+- ISO 26262:2018（矩阵控制功能安全）
+- ISO 16750（电气环境）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  矩阵 LED 前照灯由多行多列 LED 像素（如 5×4 到 100+ 像素）、独立驱动通道与光学透镜组成，每像素可独立开关/调光。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 像素数 | 5-100+ 区 | 越多遮光越精细 |
+  | 单像素电流 | 0.3-1 A | 恒流+PWM |
+  | 调光分辨率 | 8-12 bit | 亮度精细控制 |
+  | 遮光响应 | < 100-300 ms | 目标到暗区 |
+  | 像素角度 | 每像素覆盖数度 | 决定遮光粒度 |
+  | 热耗散 | 数十 W | 需散热设计 |
 
-  Expert in matrix led for automotive lighting systems.
+  ## 2. 工作原理
 
+  - 光型生成：根据驾驶工况（近光/远光/弯道/高速）与 AFS 指令，计算每像素的亮度矩阵，经透镜叠加形成所需光型（截止线、非对称近光、远光）。
+  - ADB 遮光：摄像头检测对向/前车方位角，计算其在光型中对应的像素/分区，将这些像素关闭或调暗形成"暗区"，其余像素保持远光（高分辨率矩阵暗区更贴合目标，减少眩目与照明损失）。
+  - 动态更新：目标移动时暗区随之移动；多目标生成多个暗区；目标消失后恢复（带迟滞防闪烁）。
+  - 像素级调制可实现"字幕/投影"等扩展功能（概念阶段）。
 
-  ## Approach
+  ## 3. 热管理与故障
 
+  - 局部像素长期高亮导致局部过热，需热监控（温度传感器/模型）与降额（降低该区电流）；整体过温降低总光通量。
+  - 故障像素检测：开路/短路检测（电流/电压异常），坏点标记为失效并补偿（邻近像素提亮）或报 DTC；少量坏点不应导致整体功能丧失。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制与 SOTIF
 
-  2. Design solution following AUTOSAR patterns
+  - ADB 遮光误/漏（SOTIF）：目标检测置信度与多帧跟踪，雨雾/逆光场景专项验证；摄像头/通信故障降级到近光或普通远光（安全状态）。
+  - 功能安全：矩阵驱动故障诊断，遮光控制 ECU 与摄像头通信 E2E 保护；失效时避免眩目（默认近光）。
+  - 遮光执行须与法规光型一致（ECE R123/R48），不得产生违规眩目。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 配光测试（ECE R123 光型、暗区形状/位置测量，暗室 + 摄像头）。
+  - ADB 场景测试：对向车/前车/路口/自行车/雨雾，验证遮光准确性与响应时间。
+  - 热测试（结温/降额）与故障注入（坏点/通信错误）验证降级。
+  - SOTIF 场景库覆盖误/漏遮光。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 矩阵遮光响应须 < 100-300 ms，暗区须贴合目标避免眩目
+- ADB 误/漏遮光须通过 SOTIF 场景库验证（雨雾/逆光）
+- 摄像头/通信故障须降级到近光或普通远光（安全状态）
+- 故障像素须检测与补偿/报 DTC，不影响整体功能
+- 须有热监控与降额，配光符合 ECE R123/R48
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 配光测试系统（暗室/分布光度计/暗区测量）
+- 摄像头算法开发与目标跟踪工具
+- dSPACE/NI HIL（矩阵控制与故障注入）
+- 热成像与结温测试设备
+- 封闭式试验场（对向车/前车场景）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - matrix-led
-- iso-26262
-- autosar
+- adb
+- pixel-control
+- glare-free
+- thermal
+- ece-r123

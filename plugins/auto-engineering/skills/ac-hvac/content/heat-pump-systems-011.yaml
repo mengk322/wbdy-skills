@@ -1,68 +1,87 @@
 name: heat-pump-systems-011
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: heat-pump-systems
-description: Expert skill in heat pump systems focusing on hvac domain applications.
+description: 电动车热泵空调系统技术。覆盖热泵循环（制冷剂/冷媒回路）、四通换向阀、车内/外换热器、电子膨胀阀、余热回收（电机/电池/功率电子）、以及低温高效制热与能耗优化。
 use_cases:
-- HVAC system development
-- Heat Pump Systems optimization
-- Production ECU implementation
+- 热泵循环（蒸发/压缩/冷凝/节流）与四通换向阀设计
+- R1234yf/CO2 等冷媒在热泵中的应用与匹配
+- 车外换热器（OHX）/车内换热器（IHX）与除霜策略
+- 电机/电池/功率电子余热回收与集成热管理
+- 低温（-20 °C 以下）制热能力与 COP 优化
+- 热泵系统控制、故障诊断与整车能耗验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 15022（道路车辆空调，适用参考）
+- SAE J639（制冷剂安全）
+- UNECE R100（电动车高压安全）
+- ISO 16750（电气环境）
+- ISO/SAE 21434:2021（热管理通信安全）
+- ASHRAE Handbook（热泵循环基础）
+instructions: |
+  ## 1. 热泵循环原理
 
-  ## Core Competencies
+  热泵通过四通换向阀切换制冷/制热模式：制热时从车外空气（或余热）吸热，经压缩机做功，向车内放热。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 制热 COP | 2-4（0-10 °C），1.5-2（-10 °C） | 远高于 PTC（≈1） |
+  | 冷媒 | R1234yf/R134a/CO2 | 低温特性关键 |
+  | 电动压缩机 | 30-80 cc，高压驱动 | 无级调速 |
+  | 低温能力 | -20/-30 °C 仍可制热 | 需补气/两级压缩 |
+  | 余热回收 | 1-5 kW | 电机/电池废热 |
 
-  Expert in heat pump systems for automotive hvac systems.
+  ## 2. 系统架构
 
+  - 四通阀：切换冷凝器/蒸发器角色（车内换热器 IHX 与车外换热器 OHX）。
+  - 电子膨胀阀 EXV：精确控制冷媒流量与过热度。
+  - 余热回收：冷却液回路（电机/电池/逆变器废热）经 Chiller（冷却液-冷媒换热器）回收，作为热泵热源，提升低温效率。
+  - 补气增焓（EVI）：低温时中间补气（两级压缩/闪蒸），提升低温制热量与 COP。
 
-  ## Approach
+  ## 3. 控制策略
 
+  - 模式切换：根据温度/负荷在制冷/制热/除湿/余热回收间切换，四通阀 + EXV + 压缩机协同。
+  - 车外换热器除霜：低温高湿时 OHX 结霜，需周期性逆循环除霜（短暂制冷化霜），影响舒适性需优化。
+  - 余热优先：优先利用电机/电池余热（免费热源），不足时启用热泵从环境吸热，再不足用 PTC 补热。
+  - 压缩机与风量优化：根据制热需求与 COP 优化压缩机转速与风量，降低能耗（EV 续航）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 高压安全（UNECE R100）：电动压缩机/高压部件绝缘监测、互锁；冷媒安全（SAE J639，R1234yf 易燃需泄漏检测）。
+  - 制冷/制热切换冲击：四通阀切换与压力平衡控制，避免压缩机液击与压力冲击。
+  - 传感器（压力/温度）故障诊断，异常高压/低压保护，报 DTC。
+  - 通信安全（ISO/SAE 21434）：热管理与整车控制器通信鉴权。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 热泵性能试验（焓差实验室，各工况 COP/制热量）与低温环境舱（-20/-30 °C）。
+  - 整车冬季续航与舒适性（余热回收效果）验证。
+  - 除霜策略与模式切换平顺性测试。
+  - 高压安全（R100）、冷媒安全（J639）与诊断测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 热泵 COP 须达 2-4（常规工况），低温 -20 °C 仍有效制热
+- 须回收电机/电池余热并优化低温除霜策略
+- 高压部件须绝缘监测与互锁（UNECE R100）
+- R1234yf 易燃冷媒须泄漏检测（SAE J639）
+- 压力/温度传感器故障须保护压缩机并报 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 焓差实验室（热泵 COP/制热量测试）
+- 低温环境舱（-20/-30 °C 性能）
+- MATLAB/Simulink（热泵循环与控制建模）
+- Vector CANoe（热管理通信与诊断）
+- 高压安全测试设备（绝缘/互锁）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
-- heat-pump-systems
-- iso-26262
-- autosar
+- heat-pump
+- electric-vehicle
+- cop
+- refrigerant
+- waste-heat
+- thermal-management

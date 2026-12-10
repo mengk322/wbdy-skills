@@ -1,69 +1,204 @@
 name: transmission-calibration-005
-version: 1.0.0
+version: 2.0.0
 category: calibration
 domain: automotive
 subcategory: transmission-calibration
-description: Expert skill in transmission calibration focusing on calibration domain
-  applications.
+description: 自动变速器标定工程。覆盖 AT/DCT/CVT 换挡规律（换挡曲线）、离合器接合与滑摩控制、换挡品质（冲击度/jerk）优化、扭矩协调、低温/高原自适应及换挡故障诊断与降级。
 use_cases:
-- CALIBRATION system development
-- Transmission Calibration optimization
-- Production ECU implementation
+- 按车速/油门/驾驶模式生成换挡曲线（经济/动力）
+- 离合器接合压力与滑摩时间标定，减小换挡冲击
+- 换挡过程发动机扭矩协调（降扭/恢复）
+- DCT 预选挡与双离合器交接控制
+- CVT 速比变化率与夹紧力标定
+- 低温液压油粘度补偿与换挡自适应
+- 换挡品质客观指标（jerk/波动）与主观评价关联
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in transmission calibration for automotive calibration systems.
+- ISO 26262:2018（换挡扭矩协调与失效安全）
+- ISO 14229:2020（UDS 变速箱诊断服务）
+- AUTOSAR 4.4（TCU/ECU 扭矩接口与 E2E）
+- GB/T 19055-2003（汽车可靠性试验方法参考）
+- ASAM ASAP2 A2L 1.71（换挡标定数据描述）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  变速器标定对象包括 TCU 的换挡曲线、离合/制动元件压力 MAP、滑摩/交接时序、扭矩请求接口与自适应学习参数。TCU 与发动机 ECU 通过 CAN FD 实时交换扭矩与转速信息。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：车速/油门/模式 → 换挡决策 → 扭矩协调请求 → 离合器压力控制 → 换挡执行 → 转速/冲击度反馈 → 自适应修正。
 
 
-  ## Deliverables
+  系统通过 CAN FD（TCU ↔ ECU ↔ 整车），E2E 保护扭矩信号；XCP on CAN/Ethernet 标定 与整车控制器交互，供电与接地按 TCU 9~16 V；液压电磁阀与油泵独立驱动 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：决策层确定挡位，执行层控制离合/液压，协调层与发动机交互，监控层检测滑摩/过热与失败；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  换挡规律以车速与油门开度二维 MAP 定义升/降挡点，并加迟滞防止频繁换挡。换挡过程分为准备、扭矩下降、离合交接、扭矩恢复四阶段；离合器压力按充油—接合—锁止曲线控制，滑摩时间需短且平顺。DCT 通过预选挡与双离合交接实现快速换挡；CVT 控制速比变化率与夹紧力平衡效率与响应。
+
+
+  核心实现机制包括：换挡 MAP 与迟滞；离合器压力前馈 + 滑摩闭环；发动机降扭协调（E2E 保护）；DCT 预选挡与交接；CVT 速比/夹紧力控制；自适应学习（磨损/油温）；jerk 监控与安全降级。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - 换挡冲击度（jerk）目标通常 <5~10 m/s³，过高会造成顿挫
+
+  - 扭矩协调信号需 E2E 保护，错误扭矩会导致换挡失败或冲击
+
+  - 低温液压油粘度大，充油时间需自适应补偿，否则换挡延迟
+
+  - 频繁换挡（hunting）需通过 MAP 迟滞与油门滤波抑制
+
+  - 离合器过热须检测并降级（限制换挡次数/扭矩）
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | 换挡持续时间 | 0.2~0.8 s | AT/DCT 差异 |
+
+  | 冲击度 jerk | < 5~10 m/s³ | 主观平顺 |
+
+  | 滑摩时间 | 0.1~0.5 s | 离合交接 |
+
+  | 换挡 MAP 迟滞 | 3~10 km/h | 防频繁换挡 |
+
+  | 扭矩协调精度 | ±5~10% | 降扭/恢复 |
+
+  | 油温范围 | -30~120 ℃ | 自适应补偿 |
+
+  | DCT 预选挡时间 | < 0.3 s | 换挡准备 |
+
+  | CVT 速比变化率 | 按标定 | 平顺/响应 |
+
+  | 自适应学习周期 | 每次换挡 | 长期修正 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  非预期换挡或动力中断可能造成安全风险（如超车时失去动力），换挡扭矩请求须 E2E 保护并有超时降级。离合器过热/滑摩异常须检测并进入保护模式，禁止持续打滑。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 TCU/通信故障时维持当前挡位或进入跛行模式，限制扭矩并点亮故障灯 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：离合器压力偏差导致冲击或打滑；扭矩协调信号丢失导致换挡顿挫；低温充油不足导致换挡延迟；传感器故障导致挡位误判；变速箱油劣化导致控制失准。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | 换挡冲击 | 压力/扭矩协调偏差 | jerk 监控 + 扭矩反馈 | 修正自适应参数，严重时降级 |
+
+  | 动力中断 | 通信超时/执行故障 | 扭矩信号 E2E + 超时监控 | 维持挡位并跛行 |
+
+  | 离合器过热 | 长时间滑摩 | 温度模型 + 滑摩时间监控 | 限制扭矩与换挡次数并报警 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  TCU 与 ECU 通过 AUTOSAR 扭矩接口交互，扭矩请求使用 E2E Profile 4 保护。UDS 0x19 读取变速箱 DTC，0x22 读取挡位/油温/滑摩数据，0x2E 写入自适应参数，0x31 触发换挡自检。标定数据随变速箱硬件/软件版本配置管理。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  台架离合器压力与滑摩特性测试；整车换挡客观测量（jerk/时间）；HIL 注入扭矩信号错误/超时验证降级；高低温与高原试验；主观评价不同驾驶模式换挡品质。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 注入扭矩协调 E2E 错误、油温异常与离合压力偏差，验证换挡降级、跛行与 DTC；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：实车验证换挡冲击度 <10 m/s³、换挡时间达标、低温换挡无延迟，故障降级 100% 触发；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ISO 26262:2018（换挡扭矩协调与失效安全） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  换挡品质是“客观指标 + 主观感受”的综合：jerk 达标仍可能感觉生硬，需结合发动机扭矩恢复速率与声学反馈联合调校。自适应学习能补偿磨损与油温变化，但必须设置学习限幅与收敛条件，防止错误学习导致换挡恶化。标定数据须按变速箱供应商/硬件版本区分，禁止混用。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 扭矩协调信号 E2E 保护，超时须降级
+- 换挡冲击度 <10 m/s³，避免顿挫
+- 离合器过热/滑摩异常须检测并保护
+- 自适应学习限定范围与收敛条件
+- 标定数据与变速箱硬件版本绑定
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（TCU/ECU 扭矩协调仿真）
+- ETAS INCA / CANape（换挡标定）
+- dSPACE HIL（故障注入与降级验证）
+- 整车换挡客观测量系统（jerk/转速）
+- AUTOSAR 工具链（E2E 与 Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - calibration
-- transmission-calibration
+- transmission
+- shift-quality
+- torque-coordination
 - iso-26262
-- autosar
+- e2e

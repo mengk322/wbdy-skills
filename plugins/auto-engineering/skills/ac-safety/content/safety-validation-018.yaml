@@ -1,68 +1,89 @@
 name: safety-validation-018
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: safety-validation
-description: Expert skill in safety validation focusing on safety domain applications.
+description: 功能安全验证与确认（V&V）方法。覆盖各阶段验证活动（静态分析/单元/集成/系统/HIL/整车）、故障注入与 FTTI 测量、确认措施与独立性、安全目标验证、以及安全论证的证据链构建。
 use_cases:
-- SAFETY system development
-- Safety Validation optimization
-- Production ECU implementation
+- 安全需求到测试用例的追溯与覆盖率管理（含 MC/DC）
+- 模型在环/软件在环/硬件在环/整车逐级验证策略
+- 故障注入测试与 FTTI/安全状态达成时间测量
+- 确认措施（Confirmation Measures）与独立评审执行
+- 安全目标验证（Safety Goal Verification）与 ASIL 符合性证据
+- 安全论证（Safety Case/GSN）证据链构建与评估
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018 Part 4/5/6（各阶段验证要求）
+- ISO 26262:2018 Part 8（支持过程与确认措施）
+- ISO 26262:2018 Part 2（功能安全评估）
+- ISO 21448:2022 SOTIF（功能不足验证）
+- DO-330（工具鉴定参考，工具置信度）
+instructions: |
+  ## 1. 验证层级（V 模型）
 
-  ## Core Competencies
+  | 层级 | 对象 | 方法 | 覆盖目标 |
+  |---|---|---|---|
+  | MIL | 模型 | 仿真测试 | 功能需求、算法 |
+  | SIL | 生成代码 | 代码级仿真 | 代码与模型一致性 |
+  | PIL | 目标处理器代码 | 处理器在环 | 编译器/时序影响 |
+  | HIL | ECU | 实时硬件在环 | 接口、故障注入、FTTI |
+  | 整车 | 系统 | 实车试验 | 安全目标达成 |
 
+  各层须与需求双向追溯，ASIL D 软件单元需 MC/DC 覆盖 100%。
 
-  Expert in safety validation for automotive safety systems.
+  ## 2. 静态与单元测试
 
+  - 静态分析：MISRA C 合规、复杂度度量、数据流分析、Polyspace 形式化验证（证明无运行时错误）。
+  - 单元测试：基于需求的测试 + 结构化覆盖（语句/分支/MC/DC）、边界值、等价类。
+  - 覆盖率按 ASIL 递增：ASIL B 语句覆盖、ASIL C 分支覆盖、ASIL D MC/DC 覆盖。
 
-  ## Approach
+  ## 3. 集成与系统测试
 
+  - 软件集成：模块接口、时序、调度（如 AUTOSAR RTE），验证 FFI（Freedom from Interference）。
+  - 系统集成：ECU 与传感器/执行器联调，验证通信（E2E）、诊断（Dem/DTC）、降级（FiM）。
+  - 故障注入：注入传感器开路/短路/漂移、CAN 报文丢失/篡改、电源跌落、内存位翻转，验证安全机制反应与 FTTI。
 
-  1. Analyze requirements against automotive standards
+  ## 4. FTTI 与安全状态验证
 
-  2. Design solution following AUTOSAR patterns
+  - FTTI（Fault Tolerant Time Interval）：从故障发生到危害出现的时间窗口（如 EPS 10-20 ms、制动 20-50 ms）。
+  - 验证安全机制检测时间 + 反应时间 < FTTI：通过 HIL 精确计时（故障注入时刻 → 安全状态时刻）。
+  - 安全状态验证：确认进入安全状态（如助力退出、安全关断）后无危害，且故障处理符合 ISO 26262。
 
-  3. Implement with safety and security considerations
+  ## 5. 确认措施与独立性
 
-  4. Validate per ISO 26262 requirements
+  - 确认措施（Confirmation Measures）：评审、审查、追溯审查、差异分析、验证确认测试，确保工作产品正确完整。
+  - 独立性：ASIL 越高，确认措施执行者独立性越高；ASIL D 需独立功能安全评估。
+  - 功能安全评估 FSA：分阶段评估工作产品充分性，形成评估报告。
 
+  ## 6. 安全论证（Safety Case）
 
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 使用 GSN（Goal Structure Notation）组织论证：顶层目标（安全目标达成）→ 论据（证据）→ 解决方案。
+  - 证据包括：HARA、安全目标、FSC/TSC、FMEDA/FTA、测试报告、确认措施记录、评估报告。
+  - 论证须可审查，证据须可追溯到需求与目标；安全论证是功能安全评估与认证的核心输入。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 验证须与需求双向追溯，ASIL D 软件须达 MC/DC 100% 覆盖
+- 故障注入须验证检测+反应时间小于 FTTI
+- 确认措施执行者须满足对应 ASIL 的独立性要求
+- 安全目标须在整车级验证达成并保留客观证据
+- 安全论证须结构完整、证据可追溯并通过功能安全评估
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- dSPACE/NI HIL（故障注入与 FTTI 测量）
+- Polyspace/LDRA（静态分析与形式化验证）
+- Vector CANoe（通信/诊断测试）
+- 需求与测试管理工具（DOORS/Polarion，追溯与覆盖率）
+- GSN 安全论证工具
+- 代码覆盖率工具（LDRA Testbed）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- safety-validation
-- iso-26262
-- autosar
+- validation
+- verification
+- ftti
+- fault-injection
+- confirmation-measures
+- safety-case

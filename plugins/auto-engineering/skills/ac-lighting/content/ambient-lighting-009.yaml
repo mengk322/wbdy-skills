@@ -1,68 +1,88 @@
 name: ambient-lighting-009
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: ambient-lighting
-description: Expert skill in ambient lighting focusing on lighting domain applications.
+description: 氛围灯系统技术。覆盖车内氛围灯（LED 灯带/光导）的颜色与亮度控制、多区独立调节、场景联动（驾驶模式/门锁/迎宾）、以及 RGB/PWM 驱动与整车配色管理。
 use_cases:
-- LIGHTING system development
-- Ambient Lighting optimization
-- Production ECU implementation
+- 车内氛围灯（灯带/光导/饰板发光）布置与光学设计
+- RGB LED 混色与 PWM 调光（亮度/色温/颜色）控制
+- 多区域（门板/仪表/中控/脚部）独立与同步控制
+- 场景联动（迎宾/驾驶模式/转向/制动/充电）策略
+- 氛围灯控制器 LIN 通信与整车配色配置（Variant）
+- 氛围灯一致性（色差/亮度均匀性）与可靠性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 16750（道路车辆电气电子环境）
+- CISPR 25（车载无线电骚扰）
+- ISO 26262:2018（与安全相关提示的隔离）
+- LIN Specification 2.2（氛围灯节点通信）
+- ISO 14229 UDS（诊断服务）
+- IEC 62471（LED 光生物安全）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  氛围灯由 LED 灯条/光导、驱动 IC（恒流 + PWM）、控制器与 LIN/CAN 通信组成，分布多个区域。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | LED 类型 | RGB/单色 LED + 光导 | 混色/导光 |
+  | 调光 | PWM，100 Hz-数 kHz | 避免频闪 |
+  | 亮度 | 数 cd/m² - 数百 cd/m² | 可调 |
+  | 色域 | RGB 混色，色温 2700-6500 K | 冷暖可调 |
+  | 分区数 | 4-30+ 区 | 门/仪表/中控/脚部 |
+  | 通信 | LIN 19.2 kbps / CAN | 与 BCM 联动 |
 
-  Expert in ambient lighting for automotive lighting systems.
+  ## 2. 工作原理
 
+  - 混色：RGB 三色 LED 按不同占空比 PWM 混合出目标颜色（CIE 1931 色坐标），恒流驱动保证亮度稳定。
+  - 调光：PWM 占空比线性/对数映射亮度（人眼感知非线性，常用 gamma 校正）；频率 > 100 Hz 避免可见频闪。
+  - 光导：LED 侧发光进入光导（PMMA/PC），均匀分布于饰条，实现连续光带（均匀性依赖光导纹理与长度）。
+  - 分区控制：每区独立 RGB 通道，控制器同步更新，实现动态效果（渐变/流水/呼吸）。
 
-  ## Approach
+  ## 3. 场景联动
 
+  - 迎宾：解锁时氛围灯渐亮（Sequence 动画），锁车渐灭。
+  - 驾驶模式：经济/舒适/运动模式切换不同颜色主题（如蓝/白/红）。
+  - 功能联动：转向时对应侧氛围灯闪烁、制动时 redox 变红、充电时绿色呼吸（EV）。
+  - 配色管理：按车型/品牌配置主题色与亮度曲线（Variant Coding），存于控制器。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与一致性
 
-  2. Design solution following AUTOSAR patterns
+  - 氛围灯为非安全件，但须与安全提示（如制动/故障灯）隔离，不得干扰驾驶员（ISO 26262 隔离原则）。
+  - 光生物安全（IEC 62471）：限制蓝光危害，避免过亮刺眼影响夜间驾驶。
+  - 一致性：出厂校准色坐标与亮度（binning 与标定），保证批次一致；老化补偿（LED 光衰）。
+  - EMC（CISPR 25）：PWM 驱动开关噪声抑制，避免干扰收音机/通信。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 光学测试：色坐标/亮度/均匀性（积分球/色彩分析仪）与一致性。
+  - EMC 测试（CISPR 25）与环境试验（ISO 16750）。
+  - 功能测试：场景联动时序（HIL + 整车）与通信诊断。
+  - 频闪与光生物安全评估。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 氛围灯须与安全提示隔离，不得干扰驾驶员注意力
+- PWM 频率须 > 100 Hz 避免可见频闪，亮度做 gamma 校正
+- 色坐标/亮度须出厂校准保证批次一致性并补偿光衰
+- 须满足 CISPR 25 EMC 与 IEC 62471 光生物安全
+- 场景联动须及时序正确、可配置（Variant）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 色彩分析仪/积分球（色坐标与亮度测试）
+- Vector CANoe（LIN/CAN 通信与诊断）
+- dSPACE/NI HIL（场景联动验证）
+- EMC 测试系统（CISPR 25）
+- 示波器（PWM 波形与频闪测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - ambient-lighting
-- iso-26262
-- autosar
+- rgb-led
+- pwm
+- light-guide
+- lin
+- interior

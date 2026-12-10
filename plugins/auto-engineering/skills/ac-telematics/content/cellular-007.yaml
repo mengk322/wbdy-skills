@@ -1,68 +1,84 @@
 name: cellular-007
-version: 1.0.0
+version: 2.0.0
 category: telematics
 domain: automotive
 subcategory: cellular
-description: Expert skill in cellular focusing on telematics domain applications.
+description: 车载蜂窝通信（4G LTE/5G）技术。覆盖 TCU 蜂窝模组、多频段与天线设计、SIM/eSIM、网络注册与切换、数据业务与 QoS、以及网联安全（VPN/鉴权）与信号诊断。
 use_cases:
-- TELEMATICS system development
-- Cellular optimization
-- Production ECU implementation
+- TCU 蜂窝模组（4G/5G）选型与多频段天线设计
+- 网络注册/PDP 上下文建立与运营商切换策略
+- eSIM/远程 SIM 配置（eUICC）与多运营商管理
+- 数据业务（DoIP/OTA/远程诊断）与 QoS 保障
+- 蜂窝通信安全（VPN/TLS/证书鉴权）实现
+- 信号质量（RSRP/SINR）诊断与弱网降级策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- 3GPP TS 23.501（5G 系统架构）
+- 3GPP TS 24.301（LTE NAS 协议）
+- GSMA SGP.02/SGP.22（eSIM/eUICC 远程配置）
+- ISO/SAE 21434:2021（通信网络安全）
+- UNECE R155（CSMS 网络安全法规）
+- ISO 14229/ISO 13400（DoIP 远程诊断）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  车载蜂窝通信由 TCU（Telematics Control Unit）、蜂窝模组、SIM/eSIM、天线（主/分集/GNSS）与后端平台组成。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 制式 | LTE Cat.4/6 / 5G NR | 下行 150 Mbps-1 Gbps |
+  | 频段 | 多频段（B1/3/5/8 等） | 全球漫游 |
+  | 发射功率 | 23 dBm（Class 3） |  regulated |
+  | 灵敏度 | -100 至 -110 dBm | 弱网表现 |
+  | 供电 | 3.4-4.2 V（模组） | 峰值电流 2-3 A |
 
-  Expert in cellular for automotive telematics systems.
+  ## 2. 网络接入流程
 
+  - 开机：模组初始化 → SIM 检测 → 小区搜索与驻留 → 随机接入 → 网络注册（NAS Attach）→ PDP 上下文/数据承载建立 → 获得 IP。
+  - 运营商切换：多 SIM/eSIM 场景下按信号质量/资费/策略选择网络；弱网时重选小区或切换到 2G/3G 回落（语音）。
+  - eSIM：通过 eUICC 远程下载/激活运营商 Profile（GSMA SGP.22），支持全球部署与灵活切换。
 
-  ## Approach
+  ## 3. 数据业务与安全
 
+  - 业务：远程诊断（DoIP over cellular）、OTA 升级、车辆状态上报、紧急呼叫、信息娱乐在线服务。
+  - QoS：安全/紧急业务（如 eCall）优先，普通业务次优；弱网时缓存与重试。
+  - 安全：TLS 加密 + 双向证书鉴权（ISO/SAE 21434, R155），VPN 隧道，防止中间人攻击；密钥安全存储（HSM）。
+  - 网络安全监控：异常流量检测，符合 CSMS 要求。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 诊断与降级
 
-  2. Design solution following AUTOSAR patterns
+  - 信号质量监测：RSRP/RSRQ/SINR 上报，弱网（如 RSRP < -110 dBm）标记并降级（降低数据速率/切换业务）。
+  - SIM/模组故障诊断：无 SIM/锁卡/模组无响应报 DTC。
+  - 网络不可用时：关键业务本地缓存，eCall 回退到 CS 语音；非关键业务暂停。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 射频一致性（3GPP/GCF/PTCRB 认证）与天线性能测试（OTA/TRP/TIS）。
+  - 网络兼容性与漫游测试（多运营商/跨国）。
+  - 安全渗透测试（TLS/证书/VPN）与弱网测试（屏蔽室/路测）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 蜂窝通信须符合 3GPP 射频一致性并通过运营商认证
+- 关键业务（eCall/远程诊断）须 QoS 优先并在弱网降级
+- eSIM 须符合 GSMA SGP.02/SGP.22 并支持远程配置
+- 数据通信须 TLS/证书鉴权与 VPN 保护（ISO/SAE 21434, R155）
+- 信号质量与 SIM/模组故障须诊断并报 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 3GPP/GCF 射频一致性测试系统
+- Keysight/R&S 综测仪（射频与协议测试）
+- Vector CANoe（TCU 通信与诊断）
+- 网络屏蔽室与路测设备（弱网验证）
+- 安全渗透测试工具（TLS/VPN/证书）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - telematics
 - cellular
-- iso-26262
-- autosar
+- 4g
+- 5g
+- tcu
+- esim
+- security

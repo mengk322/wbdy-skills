@@ -1,68 +1,126 @@
 name: emissions-control-004
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: emissions-control
-description: Expert skill in emissions control focusing on powertrain domain applications.
+description: 内燃机排放控制系统集成与标定。覆盖三元催化器/DPF/SCR 协同、空燃比闭环与氧传感器、EGR 与增压协同、冷起动快速起燃、OBD 监测及国六/RDE 实际行驶排放符合性。
 use_cases:
-- POWERTRAIN system development
-- Emissions Control optimization
-- Production ECU implementation
+- 汽油机三元催化器（TWC）空燃比闭环控制与 λ 窗口优化
+- 柴油机 DOC+DPF+SCR 后处理系统级联控制与再生协调
+- 冷起动阶段快速起燃策略（点火推迟/二次空气/电加热）
+- EGR 率与增压压力协同控制以平衡 NOx 与 PM 排放
+- OBD 监测（催化器效率、氧传感器响应、失火、泄漏）与 DTC 阈值标定
+- RDE 实际行驶排放测试的数据分析与控制策略迭代
+- 老化后处理系统的排放补偿与 OBD 阈值鲁棒性标定
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 18352.6:2016（轻型汽车污染物排放限值及测量方法，国六）
+- GB 17691:2018（重型柴油车污染物排放限值，国六）
+- ISO 15031-5:2015（道路车辆排放相关诊断通信服务）
+- SAE J1979（OBD-II 诊断服务与 PID 定义）
+- EU 2018/858（欧盟车辆型式认证框架法规）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 排放控制系统架构
 
-  ## Core Competencies
+  | 机型 | 机内控制 | 后处理链路 | 主要挑战 |
+  |---|---|---|---|
+  | 汽油 GDI | λ 闭环、EGR、VVT | TWC + GPF | 冷起动 HC、颗粒物 |
+  | 柴油 | EGR、增压、多次喷射 | DOC + DPF + SCR | NOx-PM 折中、低温 SCR |
+  | 混动 | 启停/能量管理耦合 | TWC/SCR + 热管理 | 低排温、间歇运行 |
 
+  排放控制是"机内净化 + 机外后处理 + OBD 监测"三位一体，控制目标为法规限值（如国六 b NOx 35 mg/km、PM 3 mg/km 量级）与耐久性。
 
-  Expert in emissions control for automotive powertrain systems.
+  ## 2. 空燃比闭环与氧传感器
 
+  - 汽油机 λ 闭环：宽域氧传感器（UEGO）提供 λ 反馈，目标 λ = 1.000 ± 0.005（TWC 高效窗口典型 λ = 0.995-1.005）。
+  - 控制结构：前馈油量（空气质量流量 × 1/14.7）+ PI 反馈修正；后氧传感器用于催化器氧储存能力（OSC）诊断与长期修正。
+  - 瞬态补偿：加减速时进气歧管充放气模型 + 油膜动态（wall wetting）补偿，避免 λ 尖峰。
+  - 柴油机 λ 控制：以烟度限制（λ > 1.2-1.5）与 EGR 率协同，避免碳烟生成。
 
-  ## Approach
+  ## 3. 机内净化协同
 
+  ### 3.1 EGR
+  - EGR 率典型 0-30%（柴油可达 40%+），降低燃烧温度抑制 NOx；过量 EGR 导致 PM 上升与燃烧不稳定。
+  - 高压 EGR 取气于增压前/后，低压 EGR 取气于 DPF 后；控制需与增压压力协调（EGR-VGT 耦合）。
 
-  1. Analyze requirements against automotive standards
+  ### 3.2 燃烧与后处理热管理
+  - 冷起动：点火推迟（典型 10-30 °CA BTDC 改为 ATDC）提高排温，配合二次空气或电加热催化器（EHC）在 30-90 s 内达到起燃温度（TWC 典型 250-300 ℃）。
+  - DPF 再生：主动再生通过后喷/进气节流提高 DOC 入口温度至 550-650 ℃；SCR 低温（< 200 ℃）需提升排温或采用 SCRF。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. OBD 监测
 
-  3. Implement with safety and security considerations
+  | 监测项 | 原理 | 典型阈值 |
+  |---|---|---|
+  | 催化器效率 | 前后氧传感器信号动态对比（OSC） | 转换效率低于 60-80% 报故障 |
+  | 氧传感器 | 响应时间/加热时间监测 | 响应 > 100-200 ms 报警 |
+  | 失火 | 曲轴转速波动分析 | 失火率 > 1-2% 损坏催化器 |
+  | 蒸发泄漏 | 压力衰减法（见 vapor-management） | 泄漏孔径 > 0.5-1 mm |
+  | EGR | 流量模型与位置反馈偏差 | 偏差 > 10-15% 报警 |
 
-  4. Validate per ISO 26262 requirements
+  - OBD 阈值必须在全寿命、全温域、燃油品质变化下保持鲁棒（避免误报与漏报），需做"OBD 阈值裕度"分析。
+  - 故障成熟后点亮 MIL（故障灯），记录 DTC 与冻结帧，可通过 ISO 15031-5 / SAE J1979 读取。
 
+  ## 5. 失效模式与降级
 
-  ## Deliverables
+  - 氧传感器故障 → 开环控制 + 限扭，排放恶化受法规 OBD 要求约束。
+  - 催化器效率下降 → 点亮 MIL，必要时限扭进入保护模式。
+  - DPF 堵塞 → 再生失败后限扭/停车再生，避免背压过高损坏发动机。
+  - SCR 尿素缺失 → 扭矩限制（法规强制，典型限时限扭至 40-60%）。
+  - 所有排放相关故障需记录并支持法规要求的数据流读取。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 排放台架：发动机台架稳态/瞬态排放（THC/CO/NOx/PM/PN）与催化器起燃曲线测试。
+  - 整车转鼓：WLTP/RDE 工况排放验证，国六 b RDE 需满足符合性因子（CF）要求。
+  - 老化验证：催化器热老化（如 800-1000 ℃ 加速老化）后 OBD 阈值裕度验证。
+  - 诊断一致性：故障注入（传感器断线、催化器劣化模拟）验证 DTC 触发与 MIL 逻辑。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | TWC λ 高效窗口 | 0.995-1.005 | 闭环控制目标 |
+  | λ 控制精度 | ±0.005 | 稳态工况 |
+  | 催化器起燃温度 | 250-300 ℃ | TWC T50 |
+  | 冷起动起燃时间 | 30-90 s | 取决于加热策略 |
+  | EGR 率 | 0-30%（柴油可 > 40%） | NOx-PM 折中 |
+  | DPF 再生温度 | 550-650 ℃ | DOC 入口 |
+  | 失火监测阈值 | 1-2% 失火率 | 催化器保护 |
+  | OBD 催化器效率阈值 | 60-80% | 售后诊断 |
+  ## 8. 实现与集成要点
+  - 控制任务划分：λ 闭环 5-10 ms（曲轴同步）、EGR/增压 10-20 ms、后处理热管理 20-100 ms、OBD 监测 100 ms 级。
+  - 排放模型：发动机原排 NOx/PM 用转速-负荷 MAP 加瞬态修正，用于 SCR 尿素前馈与 DPF 碳烟估算。
+  - 传感器诊断：宽域氧、NOx、排温传感器均需 plausibility（与模型/冗余传感器比较），故障后切换到保守开环或默认值。
+  - 冷起动标定：按环境温度分级（如 > 20 ℃ / 0-20 ℃ / < 0 ℃）标定点火推迟与加热功率，平衡起燃时间与油耗。
+  - OBD 阈值管理：阈值按温度/海拔/燃油品质/老化分组标定，并做误报率统计（目标 < 1%）与漏报率评估。
+  - RDE 数据分析：按功基窗口法统计 NOx/PN 排放，识别高排放窗口对应的工况点并回灌标定 MAP。
+  - 整车协同：启停、能量回收与后处理热管理冲突时，优先保证排放合规（如禁止在高排温需求下频繁停机）。
+  - 验收项：国六 b 排放、OBD 成熟时间、MIL 策略、老化件排放裕度与 RDE 符合性逐项签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 排放限值须满足 GB 18352.6/GB 17691 全寿命与 RDE 要求
+- OBD 阈值需兼顾误报率与漏报率，覆盖温度/燃油/老化边界
+- 后处理热管理不得牺牲驾驶性（扭矩中断可接受范围需标定）
+- 排放相关信号与扭矩限制须有诊断与降级路径
+- 尿素/Dpf 添加剂缺失必须触发法规要求的扭矩限制
+- 数据记录须支持法规数据流与冻结帧读取
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- AVL CONCERTO/INCA（排放数据与标定）
+- 排放测试台架与整车转鼓（WLTP/RDE）
+- dSPACE/NI HIL（OBD 故障注入）
+- MATLAB/Simulink（后处理热模型与控制器建模）
+- Vector CANoe/CANalyzer（UDS/OBD 通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - emissions-control
-- iso-26262
-- autosar
+- obd
+- china-6
+- rde
+- aftertreatment
+- lambda-control

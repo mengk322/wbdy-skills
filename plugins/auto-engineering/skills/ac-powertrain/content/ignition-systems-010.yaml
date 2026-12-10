@@ -1,68 +1,128 @@
 name: ignition-systems-010
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: ignition-systems
-description: Expert skill in ignition systems focusing on powertrain domain applications.
+description: 汽油机点火系统与控制策略。覆盖点火线圈/火花塞硬件、点火时刻与闭合角（dwell）控制、MBT/爆震边界寻优、失火检测、离子电流反馈及点火相关故障诊断。
 use_cases:
-- POWERTRAIN system development
-- Ignition Systems optimization
-- Production ECU implementation
+- 点火线圈（COP/DIS）驱动电路与闭合角（dwell）控制设计
+- 点火提前角 MAP 标定（MBT/爆震边界/排放折中）
+- 爆震传感器信号处理与闭环退角/恢复策略开发
+- 冷起动与暖机工况点火策略（快速起燃/怠速提升）
+- 失火检测（曲轴转速波动/离子电流）与催化器保护
+- 火花塞选型（热值/电极材料）与点火能量匹配
+- 点火系统失效（线圈短路/火花塞积碳）的故障诊断与降级
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（点火失控/失火安全目标 ASIL-B/C）
+- GB 18352.6:2016（国六排放与 OBD 失火监测要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 失火 DTC P0300-P0304）
+- AUTOSAR Classic 4.4（SWC 划分与 Dem 诊断）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 点火系统组成
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 点火线圈 | 升压产生高压（20-40 kV） | 初级电感 3-10 mH，初级电流 6-15 A |
+  | 火花塞 | 电极放电点燃混合气 | 热值 5-9，间隙 0.7-1.1 mm |
+  | 点火驱动 | 初级电流控制（峰值/保持） | 驱动频率随转速 |
+  | 爆震传感器 | 检测缸体振动 | 谐振频率 5-15 kHz |
+  | 离子电流检测（可选） | 检测燃烧离子化电流 | 典型 0.1-5 mA |
 
+  构型：COP（每缸独立线圈）为主流，DIS（双缸同时点火）用于低成本机型。
 
-  Expert in ignition systems for automotive powertrain systems.
+  ## 2. 点火时刻控制
 
+  - 点火提前角基础值由转速-负荷 MAP 查表，目标是 MBT（最大扭矩点火提前角）或爆震边界（KBL），取两者较早者。
+  - 修正项：冷却液温度、进气温度、EGR 率、空燃比、海拔、燃油辛烷值自适应。
+  - 典型提前角范围：怠速 0-10 °CA BTDC，部分负荷 20-40 °CA BTDC，全负荷受爆震限制 10-25 °CA BTDC。
+  - 冷起动：点火推迟至 5-15 °CA ATDC 提高排温（催化器快速起燃），代价是扭矩下降与怠速不稳。
 
-  ## Approach
+  ## 3. 闭合角（Dwell）控制
 
+  - Dwell = 初级线圈达到目标电流所需时间，随电池电压变化（电压低则 dwell 增大），需按电压查表自适应。
+  - 目标初级电流典型 6-15 A；dwell 过长导致线圈过热，过短导致点火能量不足。
+  - 高转速下可用时间缩短，需限流/升压策略保证点火能量（典型火花能量 30-100 mJ）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 爆震闭环控制
 
-  2. Design solution following AUTOSAR patterns
+  - 爆震传感器信号经带通滤波（谐振频段）、整流与积分，超过阈值判定爆震。
+  - 检测到爆震：点火提前角快速推迟（典型 2-5 °CA/次），连续无爆震则缓慢恢复（0.5-1 °CA/若干循环），避免振荡。
+  - 自适应学习：按转速/负荷单元记录各缸爆震边界，长期优化点火 MAP 并适应燃油品质变化。
 
-  3. Implement with safety and security considerations
+  ## 5. 失火检测与诊断
 
-  4. Validate per ISO 26262 requirements
+  - 原理：失火缸做功不足导致曲轴角速度波动，通过曲轴位置传感器高精度测量（典型 60-2 齿）分析。
+  - 检测窗口：怠速/低负荷最敏感（负载高时波动被掩盖）；OBD 要求检测率 > 1-2% 失火率。
+  - 离子电流检测：火花塞作为传感器，燃烧离子电流特征可区分正常燃烧/失火/爆震。
+  - OBD：失火 DTC P0300-P0304，失火率超阈值点亮 MIL（催化器损坏风险时闪烁）。
 
+  ## 6. 失效模式
 
-  ## Deliverables
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 点火线圈短路 | 初级电流波形异常 | 切断该缸点火 + 限扭 |
+  | 火花塞积碳/间隙过大 | 失火检测/离子电流 | 自适应修正 + DTC |
+  | 爆震传感器断线 | 信号诊断 | 固定退角保护 + 限扭 |
+  | 点火驱动故障 | 电流反馈异常 | 安全关断该缸 |
+  | 点火时刻异常 | 监控通道比较 | 进入安全扭矩路径 |
 
+  - ISO 26262：点火失控导致扭矩异常与催化器损坏，ASIL-B/C，FTTI 典型 50-200 ms。
 
-  - Technical specification
+  ## 7. 验证方法
 
-  - Implementation (C/C++/Model)
+  - 台架：点火能量测量、高压波形、爆震边界扫描、点火 MAP 标定（扭矩/排放/油耗）。
+  - HIL：线圈短路/断线、爆震传感器故障注入，验证安全关断与诊断。
+  - 整车：冷起动、加速爆震边界、失火注入（人为断火）验证 OBD 触发。
+  - 耐久性：火花塞积碳/磨损后的失火检测鲁棒性验证。
 
-  - Test cases and results
+  ## 8. 典型参数区间（供设计参考）
 
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 点火电压 | 20-40 kV | 冷起动/高负荷更高 |
+  | 初级电流 | 6-15 A | 视线圈设计 |
+  | 火花能量 | 30-100 mJ | 保证可靠点火 |
+  | 火花塞间隙 | 0.7-1.1 mm | 视机型 |
+  | 提前角范围 | 0-40 °CA BTDC | 全工况 |
+  | 爆震退角步长 | 2-5 °CA/次 | 闭环 |
+  | 失火检测阈值 | 1-2% 失火率 | OBD |
+  | FTTI | 50-200 ms | ASIL-B/C |
+  ## 8. 实现与集成要点
+  - 点火事件调度：点火提前角按曲轴角度计算（活塞到达上止点前若干度），驱动信号在角度中断中输出，分辨率典型 0.1-0.5 °CA。
+  - Dwell 电压自适应：按电池电压查表得到目标闭合时间，低电压时提前开启；电流闭环达到目标即保持，避免线圈过热。
+  - 爆震窗口：仅在校准的曲轴角度窗口（典型上止点后 10-60 °CA）内采样爆震传感器，避开气门落座等背景噪声。
+  - 失火检测：曲轴角速度采样需高精度齿形处理，低负荷/高负荷采用不同阈值，避免误判路面激励导致的转速波动。
+  - 点火 MAP 标定：按转速-负荷网格扫描提前角至 MBT 或爆震边界，再按温度/EGR/燃油辛烷值修正。
+  - 离子电流：若配置，需在点火后特定窗口采样，结合缸压模型区分失火/部分燃烧/爆震。
+  - 失效保护：线圈驱动短路/断线由电流波形与诊断电阻检测，故障缸切断喷油与点火并限扭。
+  - 验收项：点火能量、高压波形、冷起动、爆震边界、失火 OBD 触发率、耐久后火花塞状态。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 点火能量须覆盖全转速/电压/温度范围，避免失火
+- 点火时刻须在 MBT 与爆震边界间取保守值，保证发动机安全
+- 失火检测须满足 OBD 法规检测率与响应时间要求
+- 点火驱动故障须在 FTTI 内进入安全关断
+- 冷起动策略须兼顾催化器起燃与驾驶性
+- 自适应学习须有边界，防止掩盖真实故障
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ETAS INCA / AVL CONCERTO（点火 MAP 标定）
+- 高压探头与电流探头（点火波形测量）
+- dSPACE/NI HIL（故障注入与安全验证）
+- MATLAB/Simulink（爆震与燃烧模型建模）
+- Vector CANoe/CANalyzer（OBD 通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - ignition-systems
+- spark-timing
+- knock-control
+- misfire-detection
 - iso-26262
-- autosar
+- obd

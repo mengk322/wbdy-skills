@@ -1,68 +1,87 @@
 name: lighting-control-006
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: lighting-control
-description: Expert skill in lighting control focusing on body domain applications.
+description: 车身灯光控制与灯光管理。覆盖近远光/示宽/转向/制动灯控制、灯光开关与自动大灯（环境光传感器）、灯光故障监测与失效应对、以及灯光法规（ECE R48）要求。
 use_cases:
-- BODY system development
-- Lighting Control optimization
-- Production ECU implementation
+- 外部灯光（近远光/示宽/制动/转向/雾灯）驱动与逻辑控制
+- 自动大灯（光线传感器）与雨天/隧道灯光策略
+- 灯泡/LED 开路短路检测与故障报警（Bulb Out Detection）
+- 灯光与转向/制动/危险报警的联动逻辑
+- 灯光控制 LIN/CAN 通信与诊断（DTC）
+- 灯光法规（ECE R48/FMVSS 108）符合性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R48（照明与光信号装置安装法规）
+- FMVSS 108（美国照明法规）
+- ISO 26262:2018（制动灯/转向灯安全相关功能）
+- AUTOSAR Classic 4.4（灯光 SWC、Dem）
+- ISO 14229 UDS（灯光诊断）
+- ISO 16750（电气环境）
+instructions: |
+  ## 1. 灯光控制架构
 
-  ## Core Competencies
+  灯光由 BCM/灯光控制器驱动，输入来自灯光开关（组合开关）、环境光传感器、制动/转向信号，输出经高边驱动到各灯具。
 
+  | 灯光 | 典型功率 | 驱动 | 法规要求 |
+  |---|---|---|---|
+  | 近光灯 | 2×25-35 W（LED/HID） | HSD/PWM | ECE R48 光强/照射 |
+  | 远光灯 | 2×30-60 W | HSD | 防眩目 |
+  | 制动灯 | 2×5-15 W | HSD | 响应 < 0.3 s |
+  | 转向灯 | 4×10-21 W | 闪烁 1-2 Hz | 闪烁频率法规 |
+  | 示宽灯 | 2×5 W | HSD | 位置灯 |
 
-  Expert in lighting control for automotive body systems.
+  ## 2. 控制逻辑
 
+  - 手动：灯光开关（OFF/示宽/近光/AUTO）经 LIN/CAN 传给 BCM，BCM 驱动相应灯组。
+  - 自动大灯：环境光传感器（LIN）检测环境照度，低于阈值（如 1000-2000 lux）开启近光，高于阈值关闭；带回差防抖动。
+  - 联动：远光在会车/跟车时由 AHB（自适应远光）自动切换（见 adaptive-lighting）；转向时角灯/随动转向辅助。
+  - 危险报警：双闪开关触发所有转向灯同步闪烁，独立于点火状态。
+  - 制动灯优先级最高，与灯光开关状态无关。
 
-  ## Approach
+  ## 3. 故障检测与应对
 
+  - 灯泡/LED 开路检测：高边驱动采样电流，低于阈值判开路，报 DTC 并仪表报警（Bulb Out Warning）。
+  - 短路保护：过流关断并锁存故障，防止线束烧毁。
+  - 制动灯失效为安全相关（后车无法感知制动，ASIL B/C）：双灯冗余 + 诊断，单灯故障仍保留另一侧，报 DTC 提醒。
+  - 转向灯失效：闪烁频率加倍（快闪）提示驾驶员（法规要求）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 制动灯信号来自制动踏板开关（双通道冗余），经 CAN/E2E 传输，失效时默认点亮制动灯（fail-safe）。
+  - Dem/DTC：各灯组开路/短路/过温，环境光传感器故障，LIN 通信超时。
+  - FiM 降级：自动大灯传感器故障时退回手动控制，保证基本照明。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 灯光光强/照射测试（暗室/配光试验，符合 ECE R48/FMVSS 108）。
+  - HIL 故障注入（灯泡开路/短路、传感器故障）验证检测与报警。
+  - 响应时间测试（制动灯 < 0.3 s、转向灯闪烁频率）。
+  - 环境光标定（不同照度下自动大灯切换逻辑）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 制动灯须双灯冗余与故障诊断，单点失效不影响制动警示
+- 制动灯响应须 < 0.3 s，转向灯闪烁频率须符合法规
+- 灯光故障须报 DTC 并通过仪表/快闪提示驾驶员
+- 自动大灯传感器故障时须降级到手动控制
+- 灯光配光须满足 ECE R48/FMVSS 108 法规限值
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（灯光通信与诊断测试）
+- dSPACE/NI HIL（灯光逻辑与故障注入）
+- 配光测试系统（暗室/分布光度计）
+- MATLAB/Simulink（控制逻辑建模）
+- 示波器/电流探头（驱动与故障电流测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
 - lighting-control
-- iso-26262
-- autosar
+- bcm
+- bulb-detection
+- automatic-headlight
+- ece-r48
+- diagnostics

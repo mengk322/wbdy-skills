@@ -1,68 +1,90 @@
 name: trunk-automation-004
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: trunk-automation
-description: Expert skill in trunk automation focusing on body domain applications.
+description: 电动后备箱/尾门系统（Power Liftgate）。覆盖电动撑杆、开闭位置控制、防夹与障碍物检测、脚踢感应开启（Kick Sensor）、以及姿态检测与诊断。
 use_cases:
-- BODY system development
-- Trunk Automation optimization
-- Production ECU implementation
+- 电动撑杆（Spindle Drive）力/行程设计与开闭控制
+- 尾门位置闭环（角度/高度）与软关功能
+- 防夹与障碍物检测（电流/力矩阈值）策略
+- 脚踢感应（电容/雷达）开启与误触发防护
+- 尾门姿态（高度/坡度）补偿与限位
+- 尾门系统 LIN/CAN 通信与诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（电动尾门防夹安全相关功能）
+- ISO/SAE 21434:2021（脚踢/遥控开启鉴权）
+- LIN Specification 2.2（尾门模块通信）
+- ISO 14229 UDS（诊断服务）
+- UNECE R11（门锁/保持件强度）
+- ISO 16750（电气环境）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  电动尾门由左右电动撑杆（含电机与丝杠）、尾门模块、位置传感（霍尔/角度）、脚踢传感器、锁扣与释放机构组成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 电动撑杆 | 12 V，推力 200-600 N | 丝杠式，含位置霍尔 |
+  | 开闭时间 | 3-6 s | 全行程 |
+  | 位置精度 | ±5-10 mm | 高度记忆 |
+  | 脚踢传感器 | 电容/毫米波 | 检测腿部扫动 |
+  | 防夹力 | < 100-150 N | 法规/安全阈值 |
 
-  Expert in trunk automation for automotive body systems.
+  ## 2. 工作原理
 
+  - 开闭控制：ESC/BCM 收到开启请求（按钮/遥控/脚踢）→ 释放锁扣 → 撑杆电机驱动尾门开启至设定高度 → 到达后停止并保持。
+  - 位置闭环：霍尔脉冲计数或角度传感器反馈，实现开度控制与高度记忆（不同用户可设开度上限，适应车库净高）。
+  - 软关：接近关闭位置时减速，降低冲击与噪音。
+  - 脚踢感应：电容/雷达传感器检测后保险杠下方腿部扫动动作，识别有效动作后开启（带防误触发算法）。
+  - 防夹：监测电机电流/力矩，超过阈值（对应夹紧力 < 100-150 N）或检测到障碍物时反转/停止（安全相关功能）。
 
-  ## Approach
+  ## 3. 安全机制
 
+  - 防夹为安全相关（ASIL B/C）：电流阈值 + 时间窗判断，双判据避免误反转；障碍物检测响应 < 100-200 ms。
+  - 脚踢/遥控开启请求需鉴权（ISO/SAE 21434），防止非法开启；脚踢传感器需排除雨水/碎石/静止物误触发。
+  - 撑杆过载/堵转保护与热保护，报 DTC。
+  - 断电/故障时尾门可手动开闭（机械释放），保证应急。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式与诊断
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 撑杆卡滞 | 无法开闭 | 堵转检测+DTC |
+  | 防夹失效 | 夹伤风险 | 双判据电流检测 |
+  | 脚踢误触发 | 误开启 | 动作识别+鉴权 |
+  | 位置漂移 | 高度不准 | 霍尔闭环+校准 |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 防夹力测试（标准试块，力 < 100-150 N 反转，符合安全要求）。
+  - 功能测试：按钮/遥控/脚踢开启、高度记忆、软关、坡度补偿（HIL + 整车）。
+  - 脚踢误触发测试（雨水/碎石/静止物场景）。
+  - 耐久与高低温试验（ISO 16750），尾门保持力（UNECE R11）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 防夹力须 < 100-150 N 并及时反转，为安全相关功能
+- 防夹检测须双判据（电流+时间窗）避免误反转
+- 脚踢/遥控开启须鉴权并防误触发（ISO/SAE 21434）
+- 撑杆须堵转/过载/热保护并报 DTC
+- 断电/故障时尾门须可手动开闭保证应急
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN/CAN 与诊断测试）
+- dSPACE/NI HIL（尾门逻辑与防夹故障注入）
+- MATLAB/Simulink（防夹与位置控制算法）
+- 力传感器与试块（防夹力测试）
+- 环境试验箱（高低温/耐久）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
-- trunk-automation
-- iso-26262
-- autosar
+- trunk
+- power-liftgate
+- anti-pinch
+- kick-sensor
+- spindle-drive
+- diagnostics

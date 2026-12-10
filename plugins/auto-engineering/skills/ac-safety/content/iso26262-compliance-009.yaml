@@ -1,68 +1,108 @@
 name: iso26262-compliance-009
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: iso26262-compliance
-description: Expert skill in iso26262 compliance focusing on safety domain applications.
+description: ISO 26262:2018 符合性实施指南。覆盖标准 12 部分结构、安全生命周期裁剪、各 ASIL 等级工作产品要求、独立性等级与确认措施、工具置信度 TCL、以及功能安全评估与安全论证的完整合规路径。
 use_cases:
-- SAFETY system development
-- Iso26262 Compliance optimization
-- Production ECU implementation
+- 依据相关项 ASIL 裁剪安全生命周期活动与工作产品
+- 概念/系统/HW/SW 各阶段合规工作产品清单建立
+- 独立性等级与确认措施（Confirmation Measures）规划
+- 工具置信度 TCL 与工具鉴定（Tool Qualification）
+- ASIL 分解与相关失效分析的合规证据准备
+- 功能安全评估（Functional Safety Assessment）与认证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018 Part 1-12（道路车辆功能安全全系列）
+- ISO 26262:2018 Part 2（安全管理）
+- ISO 26262:2018 Part 10（标准指南）
+- ISO 26262:2018 Part 11（半导体器件）
+- ISO 26262:2018 Part 12（ adaptations  motorcycle等）
+instructions: |
+  ## 1. ISO 26262:2018 标准结构
 
-  ## Core Competencies
+  | 部分 | 主题 |
+  |---|---|
+  | Part 1 | 术语与定义 |
+  | Part 2 | 安全管理（职责、裁剪、确认措施） |
+  | Part 3 | 概念阶段（HARA、安全目标、FSC） |
+  | Part 4 | 系统级产品开发（TSC、架构、测试） |
+  | Part 5 | 硬件级产品开发（HW 度量、FMEDA） |
+  | Part 6 | 软件级产品开发（SW 安全、测试） |
+  | Part 7 | 生产与运行（制造、服务、报废） |
+  | Part 8 | 支持过程（配置、变更、追溯、工具） |
+  | Part 9 | 相关失效分析（DFA） |
+  | Part 10 | 指南（标准解释） |
+  | Part 11 | 半导体器件应用指南 |
+  | Part 12 | 适应性（两轮车等） |
 
+  ## 2. 安全生命周期裁剪（Part 2）
 
-  Expert in iso26262 compliance for automotive safety systems.
+  - 根据相关项 ASIL 与开发阶段裁剪活动：ASIL 越高，工作产品要求越严（如 ASIL D 强制独立评估）。
+  - 裁剪需说明理由并形成安全计划（Safety Plan），定义职责、工作产品、确认措施与里程碑。
+  - 重用（Reuse）与现场反馈（Field Feedback）也需纳入生命周期管理。
 
+  ## 3. 各 ASIL 工作产品要求（节选）
 
-  ## Approach
+  | 工作产品 | QM | A | B | C | D |
+  |---|---|---|---|---|---|
+  | HARA/安全目标 | ○ | ● | ● | ● | ● |
+  | 功能安全概念 FSC | ○ | ● | ● | ● | ● |
+  | 技术安全概念 TSC | ○ | ● | ● | ● | ● |
+  | FMEDA/FTA | ○ | ○ | ● | ● | ● |
+  | 独立功能安全评估 | ○ | ○ | ○ | ● | ● |
+  | 硬件度量 SPFM/LFM | ○ | ○ | ● | ● | ● |
+  | 软件单元测试覆盖率 | - | 语句 | 语句 | 分支 | MC/DC |
 
+  （● 要求；○ 视情况；- 不要求）
 
-  1. Analyze requirements against automotive standards
+  ## 4. 独立性与确认措施
 
-  2. Design solution following AUTOSAR patterns
+  - 独立性等级：确认措施的执行者需独立于工作产品的开发者（ASIL D 要求高度独立）。
+  - 确认措施包括：评审、审查、走查、差异分析、追溯审查、验证确认测试。
+  - 功能安全评估 FSA：分阶段（概念/系统/HW/SW/整车）评估，ASIL C/D 强制独立评估。
 
-  3. Implement with safety and security considerations
+  ## 5. 工具置信度 TCL
 
-  4. Validate per ISO 26262 requirements
+  - 工具用于安全相关工作产品时，需评定工具置信度 TCL1-TCL4（影响安全的可能性与工具错误检测能力）。
+  - TCL3/4 需工具鉴定（Tool Qualification）：提供工具开发证据、验证工具、或使用已鉴定工具/确认方法。
+  - 示例：编译器（可能是 TCL3/4）、代码生成工具、建模仿真工具、测试工具。
 
+  ## 6. 合规路径与安全论证
 
-  ## Deliverables
+  1. 建立安全计划并裁剪生命周期
+  2. 概念阶段：HARA → 安全目标 → FSC
+  3. 系统阶段：TSC → 架构 → DFA → 系统集成测试
+  4. HW/SW 阶段：详细设计 → FMEDA/FTA → 单元测试
+  5. 确认措施与功能安全评估
+  6. 汇总形成安全论证（Safety Case），证明安全目标达成
+  7. 生产发布与现场反馈闭环
 
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  合规证据包括：安全计划、各阶段工作产品、追溯矩阵、确认措施记录、评估报告、Safety Case。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全计划须依据 ASIL 裁剪生命周期并说明裁剪理由
+- ASIL C/D 项目须执行独立功能安全评估
+- 安全相关工具须评定 TCL 并在必要时完成工具鉴定
+- 确认措施执行者须满足对应 ASIL 的独立性要求
+- 所有工作产品须双向追溯并纳入安全论证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 功能安全生命周期管理平台（Polarion/DOORS）
+- 工具鉴定与 TCL 评定工具/流程
+- FMEDA/FTA 工具（Reliability Workbench）
+- 静态分析与代码覆盖率工具（Polyspace/LDRA）
+- GSN 安全论证工具
+- 功能安全评估检查表与模板库
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- iso26262-compliance
 - iso-26262
-- autosar
+- compliance
+- safety-lifecycle
+- tcl
+- functional-safety-assessment
+- safety-case

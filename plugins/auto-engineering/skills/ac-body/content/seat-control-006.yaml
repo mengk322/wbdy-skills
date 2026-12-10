@@ -1,68 +1,90 @@
 name: seat-control-006
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: seat-control
-description: Expert skill in seat control focusing on body domain applications.
+description: 座椅控制系统。覆盖电动座椅多向调节、座椅记忆与迎宾、座椅加热/通风/按摩、Occupant Classification（乘员分类）、以及记忆联动与安全约束协同。
 use_cases:
-- BODY system development
-- Seat Control optimization
-- Production ECU implementation
+- 电动座椅多向（6-12 向）调节电机与位置闭环
+- 座椅记忆/迎宾/易进出（Easy Entry）功能实现
+- 座椅加热/通风/按摩的功率与温控管理
+- 乘员分类系统 OCM（压力阵列/电容）与气囊抑制
+- 座椅位置与后视镜/方向盘联动（联动记忆）
+- 座椅控制 LIN/CAN 通信与诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（OCM 与气囊抑制 ASIL 要求）
+- FMVSS 208（乘员分类与气囊抑制法规）
+- LIN Specification 2.2（座椅模块通信）
+- ISO 14229 UDS（诊断服务）
+- ISO 16750（电气环境）
+- ISO/SAE 21434:2021（车身网络安全）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  座椅系统由座椅模块（LIN 从节点）、调节电机、位置传感、加热垫/风机、OCM 传感器与座椅控制器组成，与安全气囊 ACU 交互。
 
+  | 功能 | 典型参数 | 说明 |
+  |---|---|---|
+  | 调节电机 | 6-12 V，多个 | 前后/高低/靠背/腰托 |
+  | 调节方向 | 6-12 向 | 含腰托/头枕 |
+  | 加热垫 | 20-60 W/座 | 多级温控 |
+  | 通风风机 | 5-15 W | 吸风/吹风 |
+  | OCM 传感器 | 压力阵列/电容 | 乘员体重/ presence |
+  | 位置记忆 | 2-4 组 | 与钥匙关联 |
 
-  Expert in seat control for automotive body systems.
+  ## 2. 工作原理
 
+  - 电动调节：开关经门/座椅模块控制电机，位置传感器（霍尔/电位器）反馈实现闭环与记忆。
+  - 记忆与迎宾：不同钥匙关联座椅/后视镜/方向盘位置，解锁时自动恢复；熄火自动后移（Easy Entry）。
+  - 加热/通风/按摩：加热垫多级 PWM 控温（带 NTC 反馈与过温保护），风机调速，按摩气泵/电机周期性充放气。
+  - OCM：座椅内压力阵列/电容传感检测乘员存在与体重分类，ACU 据此抑制或调整副驾气囊（见 seatbelt-systems/airbag-systems）。
 
-  ## Approach
+  ## 3. 安全机制（OCM）
 
+  - OCM 为 ASIL 相关（错误抑制气囊会危及乘员）：多传感（压力 + 安全带状态 + 坐姿）融合，交叉校验。
+  - 分类结果经 CAN 传给 ACU，使用 E2E 保护；故障时报 DTC 并按默认策略（通常不抑制，保证保护）。
+  - 座椅位置影响气囊展开轨迹，OCM 需检测离位（Out-of-Position）以调整点爆策略。
+  - 加热过温保护：NTC 反馈 + 热熔断器双重，防止烫伤/起火。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式与诊断
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 调节电机卡滞 | 无法调座 | 堵转检测+DTC |
+  | 加热过温 | 烫伤风险 | NTC+热熔断 |
+  | OCM 误判 | 气囊策略错误 | 多传感融合+E2E |
+  | 位置记忆丢失 | 迎宾失效 | EEPROM 校验 |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - OCM 分类准确性试验（不同体重/坐姿/儿童座椅，FMVSS 208 法规）。
+  - HIL 故障注入（OCM fault、通信错误、电机堵转）验证诊断与安全状态。
+  - 功能测试：调节/记忆/加热/通风/按摩全场景（HIL + 整车）。
+  - 耐久与高低温试验（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- OCM 乘员分类须多传感融合且经 E2E 传输，防止错误抑制气囊
+- OCM 故障时须按默认策略（保证保护而非错误抑制）
+- 座椅加热须 NTC + 热熔断双重过温保护
+- 座椅位置记忆须与钥匙关联并可靠存储
+- 调节电机须堵转/过载保护并报 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN/CAN 与 OCM 信号测试）
+- dSPACE/NI HIL（座椅逻辑与故障注入）
+- MATLAB/Simulink（OCM 分类与控制算法）
+- 压力/称重标定设备（OCM 分类试验）
+- 环境试验箱（耐久/高低温）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
 - seat-control
-- iso-26262
-- autosar
+- occupant-classification
+- memory-seat
+- seat-heater
+- lin
+- airbag-interface

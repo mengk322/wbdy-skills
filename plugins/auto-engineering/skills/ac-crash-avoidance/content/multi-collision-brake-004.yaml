@@ -1,69 +1,90 @@
 name: multi-collision-brake-004
-version: 1.0.0
+version: 2.0.0
 category: crash-avoidance
 domain: automotive
 subcategory: multi-collision-brake
-description: Expert skill in multi collision brake focusing on crash-avoidance domain
-  applications.
+description: 多碰撞制动（Multi-Collision Brake, MCB）技术。覆盖一次碰撞后自动施加制动以防止二次碰撞、碰撞信号融合、制动力与触发条件控制、以及与 ABS/ESC/AEB 的协同和 ASIL-D 功能安全。
 use_cases:
-- CRASH-AVOIDANCE system development
-- Multi Collision Brake optimization
-- Production ECU implementation
+- 一次碰撞检测与二次碰撞风险判定（ACU 信号融合）
+- 碰撞后自动制动（MCB）触发条件与制动力控制
+- 与 ABS/ESC/AEB 协同（防抱死/稳定/避免二次撞击）
+- 驾驶员干预（油门/方向盘）退出逻辑
+- 低速/高速/多方向碰撞的策略差异
+- ASIL-D 功能安全（冗余/故障诊断/FTTI）与验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（MCB 功能安全，ASIL-D）
+- ISO 21448 SOTIF（误/漏触发场景）
+- UNECE R13-H / R13（制动系统法规）
+- ISO/SAE 21434:2021（碰撞信号通信安全）
+- AUTOSAR Classic（E2E、Dem、FiM）
+- ISO 14229 UDS（诊断服务）
+instructions: |
+  ## 1. 功能原理
 
-  ## Core Competencies
+  MCB 在一次碰撞（安全气囊点爆/碰撞信号）后，自动对车辆施加制动，降低速度，防止或减轻与障碍物/其他车辆的二次碰撞，同时降低乘员伤害。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 触发源 | ACU 碰撞信号（气囊点爆） | 硬线 + CAN 冗余 |
+  | 制动减速度 | 0.3-0.8 g（可控） | 避免失控 |
+  | 触发延时 | < 0.2-0.5 s（碰撞后） | 及时制动 |
+  | 最低速度 | > 10-15 km/h 才触发 | 低速无需 |
+  | 退出条件 | 驾驶员踩油门/转向/按住取消 | 可接管 |
 
-  Expert in multi collision brake for automotive crash-avoidance systems.
+  ## 2. 触发与控制
 
+  - 触发条件：检测到碰撞（气囊点爆或加速度阈值）且车速 > 阈值且未踩油门，判定存在二次碰撞风险时触发。
+  - 制动力控制：通过 ESC/ABS 液压系统施加适度制动（典型 0.3-0.8 g），既减速又保持可控（防抱死/防侧滑）；避免全力制动导致失控或乘员伤害。
+  - 与 ABS/ESC 协同：制动过程中 ABS 防止车轮抱死，ESC 保持稳定性；MCB 请求经 Brake 管理仲裁（与 AEB/驾驶员制动协调）。
+  - 驾驶员干预：踩油门或明显转向表示驾驶员接管，MCB 平滑退出（避免突然失去制动导致二次碰撞，需渐变退出）。
 
-  ## Approach
+  ## 3. 功能安全（ISO 26262 ASIL-D）
 
+  - 碰撞信号：来自 ACU，经硬线 + CAN 双路传输，安全相关信号使用 E2E 保护（计数器+CRC），防丢失/篡改。
+  - 冗余：制动执行路径（ESC）与监控通道独立；制动扭矩监控（与请求一致性校验）。
+  - 故障诊断：碰撞信号超时、ESC 故障、通信错误等报 DTC；危险故障进入安全状态（不施加错误制动）。
+  - 误触发防护（SOTIF）：区分碰撞与颠簸/急刹，避免非碰撞场景误制动（可能导致追尾）；误制动风险需场景库验证。
+  - FTTI：碰撞检测到制动施加典型要求 < 0.2-0.5 s（视车速与二次碰撞距离）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 碰撞信号丢失 | 未触发 MCB | 双路+E2E+超时 |
+  | 误触发制动 | 引发追尾 | 多判据+SOTIF |
+  | 制动执行故障 | 无法减速 | ESC 监控+DTC |
+  | 退出失效 | 驾驶员无法接管 | 油门/转向优先 |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL 故障注入：碰撞信号丢失/篡改、ESC 故障，验证安全状态与 FTTI。
+  - 整车碰撞试验：正面/侧面碰撞后测量二次碰撞速度与距离（验证 MCB 效果）。
+  - SOTIF 场景库：颠簸/急刹/非碰撞场景验证不误触发。
+  - 功能安全评估（ASIL-D）：FMEDA、故障注入覆盖率、独立评审。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 碰撞信号须双路传输并 E2E 保护，防丢失/篡改（ASIL-D）
+- MCB 制动须适度（0.3-0.8 g）并与 ABS/ESC 协同保持可控
+- 须支持驾驶员干预退出（油门/转向优先），且平滑退出
+- 须防非碰撞场景误制动（SOTIF），FTTI < 0.2-0.5 s
+- 制动执行须监控诊断，危险故障进入安全状态
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- dSPACE/NI HIL（碰撞信号注入与 FTTI 验证）
+- Vector CANoe（碰撞信号 E2E 与制动通信测试）
+- MATLAB/Simulink（MCB 控制算法建模）
+- 整车碰撞试验设施（二次碰撞测量）
+- Polyspace/LDRA（ASIL-D 静态分析与覆盖率）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - crash-avoidance
+- mcb
 - multi-collision-brake
-- iso-26262
-- autosar
+- post-crash
+- abs-esc
+- asil-d
+- sotif

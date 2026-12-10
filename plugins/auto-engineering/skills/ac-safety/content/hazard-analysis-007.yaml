@@ -1,68 +1,94 @@
 name: hazard-analysis-007
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: hazard-analysis
-description: Expert skill in hazard analysis focusing on safety domain applications.
+description: 危害分析与风险评估（HARA）方法。覆盖相关项定义、危害识别（HAZOP/头脑风暴）、S/E/C 三维度评定、ASIL 定级查表、安全目标导出与功能安全概念，以及危害分析在概念阶段与 SOTIF 的协同。
 use_cases:
-- SAFETY system development
-- Hazard Analysis optimization
-- Production ECU implementation
+- 相关项定义与功能/边界/接口分析（Item Definition）
+- 危害识别方法（HAZOP 引导词、故障树回溯、场景枚举）
+- 严重度 S0-S3、暴露度 E0-E4、可控性 C0-C3 评定准则
+- ASIL 定级查表与安全目标导出
+- 危害分析与功能安全概念、技术安全要求的衔接
+- SOTIF 危害（功能不足）与 ISO 26262 危害（故障）的联合分析
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018 Part 3（概念阶段 HARA）
+- ISO 21448:2022 SOTIF（预期功能安全危害）
+- IEC 61882:2016（HAZOP 危险与可操作性分析）
+- ISO 26262:2018 Part 4（功能安全概念）
+- IEC 61508:2010（EUC 风险分析）
+instructions: |
+  ## 1. 相关项定义（Item Definition）
 
-  ## Core Competencies
+  HARA 前须定义相关项：功能（如"提供制动助力"）、边界（含/不含哪些要素）、接口（与整车其他系统的交互）、环境条件与法规。定义不清会导致危害遗漏。
 
+  ## 2. 危害识别
 
-  Expert in hazard analysis for automotive safety systems.
+  - HAZOP 引导词：无（No）、多（More）、少（Less）、反向（Reverse）、部分（Part of）、其他（Other than），结合功能与状态导出偏差（如"制动助力：多→非预期制动"）。
+  - 场景枚举：考虑所有运行工况（起步/行驶/制动/驻车/倒车）、环境（干湿/昼夜）与驾驶员状态。
+  - 故障回溯：从已知的失效模式反推危害（与 FMEA 互补）。
+  - 危害描述须包含"危害事件 = 危害 + 运行场景"，如"高速行驶中非预期转向导致侧翻"。
 
+  ## 3. S/E/C 评定
 
-  ## Approach
+  | 维度 | 等级 | 准则示例 |
+  |---|---|---|
+  | 严重度 S | S0 无伤害 / S1 轻 / S2 重 / S3 致命 | 涉及乘员/行人 |
+  | 暴露度 E | E0 极罕见 / E1 罕见 / E2 偶尔 / E3 中等 / E4 高 | 场景发生频次 |
+  | 可控性 C | C0 可控 / C1 通常可控 / C2 难控 / C3 不可控 | 驾驶员/外界避免能力 |
 
+  评定要点：
+  - S 基于最坏合理后果（考虑法规伤害标准）。
+  - E 基于该场景在车辆生命周期中的暴露概率（如"高速弯道"为 E3/E4）。
+  - C 考虑典型驾驶员反应时间（0.5-1.5 s）与外部干预可能性；可通过安全机制（如报警）改善可控性。
 
-  1. Analyze requirements against automotive standards
+  ## 4. ASIL 定级与安全目标
 
-  2. Design solution following AUTOSAR patterns
+  | S | E | C | ASIL |
+  |---|---|---|---|
+  | S3 | E4 | C3 | D |
+  | S3 | E4 | C2 | C |
+  | S3 | E3 | C3 | C |
+  | S2 | E4 | C2 | B |
+  | S1 | ... | ... | A/QM |
 
-  3. Implement with safety and security considerations
+  - 通过查表（ISO 26262 Part 3）将 S/E/C 组合映射为 QM/A/B/C/D。
+  - 对每个危害事件制定安全目标（如"避免车辆在非预期时机加速，ASIL C"），作为后续开发顶层要求。
+  - 安全目标须可度量、可验证，并保留 ASIL 与判定理由。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 与 SOTIF 协同
 
+  - ISO 26262 危害源于"故障"（系统性/随机硬件）；SOTIF 危害源于"功能不足"（如感知算法局限、性能边界）。
+  - 联合分析：同一场景可能同时涉及故障与功能不足，需分别定级并制定措施（安全机制 vs 功能改进/验证）。
+  - 触发条件（Triggering Conditions）识别：SOTIF 中导致功能不足暴露的场景条件，需通过场景库与仿真覆盖。
 
-  ## Deliverables
+  ## 6. 输出与追溯
 
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  HARA 输出：危害清单、S/E/C 评定表、ASIL 定级、安全目标。这些是功能安全概念的输人，须向下追溯至 FSC/TSR 与验证用例，并在安全论证中作为证据。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 危害识别须覆盖所有运行场景与合理可预见误用
+- S/E/C 评定须保留判定理由与证据，ASIL 查表符合 ISO 26262 Part 3
+- 安全目标须可度量、可验证并具唯一标识
+- 危害分析须与功能安全概念、TSR 建立双向追溯
+- 涉及功能不足的场景须纳入 SOTIF 联合分析
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- HAZOP/危险与可操作性分析工具
+- ISO 26262 安全生命周期管理工具（需求/追溯）
+- 场景库与仿真工具（覆盖 SOTIF 触发条件）
+- MATLAB/Simulink（危害情景建模）
+- 安全检查表与引导词库
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
+- hara
 - hazard-analysis
+- asil
+- hazop
+- sotif
 - iso-26262
-- autosar

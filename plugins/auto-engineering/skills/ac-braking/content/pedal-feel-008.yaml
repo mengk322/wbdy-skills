@@ -1,68 +1,119 @@
 name: pedal-feel-008
-version: 1.0.0
+version: 2.0.0
 category: braking
 domain: automotive
 subcategory: pedal-feel
-description: Expert skill in pedal feel focusing on braking domain applications.
+description: 制动踏板感（Pedal Feel）设计与标定。覆盖踏板力-行程-减速度特性曲线、踏板模拟器（弹簧/液压/电磁）力学特性、线控制动解耦后的踏板感合成、空行程/踏板硬度/响应梯度等关键指标、回收切换与热衰退下的一致性保持，以及客观台架测量与主观评价方法。
 use_cases:
-- BRAKING system development
-- Pedal Feel optimization
-- Production ECU implementation
+- 踏板力-行程-减速度特性曲线设计（目标曲线与车型定位匹配）
+- 踏板模拟器（弹簧+阻尼+液压）力学特性设计与调试
+- 线控制动解耦后踏板感合成（模拟器特性 + 反馈力矩）
+- 空行程（Dead Stroke）、踏板硬度、响应梯度与踏板回位标定
+- 再生制动切换、回收受限时踏板感一致性保持（避免"空洞踏板"）
+- 热衰退、气阻、助力失效工况下踏板感的稳定性评估
+- 客观台架测量（力-行程曲线）与主观评价（踏板软硬/线性度）关联
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，踏板力与制动效能要求）
+- GB 21670-2008（乘用车制动系统技术要求，踏板力条款）
+- ISO 26262:2018（踏板传感与助力相关功能安全）
+- ISO 21448:2022（SOTIF，踏板感突变导致驾驶性风险）
+- SAE J2944（制动踏板力-行程测量与术语）
+- ISO 14229-1:2020（UDS 诊断，踏板传感器故障）
+instructions: |
+  ## 1. 踏板感核心指标
 
-  ## Core Competencies
+  踏板感是驾驶员通过踏板感知到的力-位移-减速度关系，是制动主观评价的核心。关键指标：
 
+  | 指标 | 典型区间 | 说明 |
+  |---|---|---|
+  | 空行程（Dead Stroke） | 5-20 mm | 踏板开始产生制动力前的空行程 |
+  | 踏板总行程 | 80-150 mm | 到满制动的行程 |
+  | 踏板力（0.5g 减速度） | 30-80 N | 影响"软/硬"感受 |
+  | 踏板力（紧急制动） | 100-200 N | 上限受法规/舒适性约束 |
+  | 踏板刚度/梯度 | 0.3-1.0 N/mm | 力-行程曲线斜率 |
+  | 踏板回位时间 | 0.3-0.8 s | 松踏板回位 |
 
-  Expert in pedal feel for automotive braking systems.
+  ## 2. 踏板力-行程-减速度曲线
 
+  目标曲线定义踏板行程 s 与踏板力 F_pedal、减速度 a 的关系。通常分段设计：
 
-  ## Approach
+  - 空行程段（0-10 mm）：补偿间隙，力缓慢上升（低刚度）。
+  - 工作段（10-80 mm）：力随行程线性/渐进上升，减速度线性建立（主标定区）。
+  - 极限段（80-150 mm）：力快速上升（高刚度），对应 ABS 全介入与最大减速度。
 
+  典型：0.3g 减速度对应踏板力 40-60 N；1.0g 对应 120-180 N；曲线需平滑无突变。
 
-  1. Analyze requirements against automotive standards
+  ## 3. 踏板模拟器设计
 
-  2. Design solution following AUTOSAR patterns
+  线控制动解耦后，踏板力由模拟器提供，与轮缸压力无关。模拟器类型：
 
-  3. Implement with safety and security considerations
+  - 弹簧式：线性/渐进弹簧 + 阻尼，结构简单、可靠，主流。
+  - 液压式：模拟真实液压脚感，可调但要密封。
+  - 电磁式：可主动调节力-行程曲线（可变踏板感），前沿方案。
 
-  4. Validate per ISO 26262 requirements
+  设计要点：模拟器特性需与减速度目标匹配，保证 F_pedal(s) 与 a(s) 一致性；引入迟滞（回位力略低于踩下力）模拟真实阻尼感。
 
+  ## 4. 线控制动下的踏板感合成
 
-  ## Deliverables
+  - 踏板感 = 模拟器机械特性 + 可选反馈力矩（电机主动反馈）。
+  - 回收优先/液压接管切换时，维持模拟器曲线不变，避免因制动力来源变化导致踏板力突变（ΔF < 5-10 N）。
+  - 回收受限时及时预充液压，保持减速度与踏板力对应，防止"踏板空洞"。
 
+  ## 5. 关键参数表（设计参考区间）
 
-  - Technical specification
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 空行程 | 5-20 mm | 间隙补偿 |
+  | 总行程 | 80-150 mm | 全制动 |
+  | 0.5g 踏板力 | 30-80 N | 软硬 subjective |
+  | 紧急踏板力 | 100-200 N | 法规上限 |
+  | 模拟器刚度 | 0.3-1.0 N/mm | 渐进可调 |
+  | 切换踏板力波动 | < 5-10 N | 一致性 |
+  | 回位时间 | 0.3-0.8 s | 响应速度 |
 
-  - Implementation (C/C++/Model)
+  ## 6. 失效与验证
 
-  - Test cases and results
+  - 踏板传感器漂移 → 力-行程映射偏差，需标定与冗余诊断；故障进入安全降级。
+  - 热衰退/气阻 → 相同踏板力减速度下降（踏板变软），需通过材料/制动液与策略抑制。
+  - 客观测量：踏板力-行程台架（按 SAE J2944），记录力-行程-减速度曲线、迟滞与回位。
+  - 主观评价：专业驾驶员对踏板软硬、线性度、响应、一致性打分（1-10），与客观指标关联。
+  - 标准符合性：ECE R13-H / GB 21670 踏板力与制动效能要求；ISO 26262 传感器安全。
 
-  - Safety documentation
+  ## 7. 客观-主观关联与迭代流程
 
-  '
+  踏板感开发采用"目标曲线 → 台架测量 → 主观评价 → 迭代"闭环：
+  1. 定义目标曲线：按车型定位（舒适/运动）确定空行程 5-20 mm、0.5g 踏板力 30-80 N、总行程 80-150 mm；
+  2. 台架测量：按 SAE J2944 测力-行程-减速度曲线、迟滞回线与回位时间（0.3-0.8 s）；
+  3. 主观评价：专业驾驶员 1-10 分评价踏板软硬、线性度、响应与一致性；
+  4. 相关性建模：将客观指标（刚度梯度、迟滞面积）与主观评分关联，指导模拟器参数迭代；
+  5. 一致性验证：不同 SoC、温度、回收状态与热衰退下踏板力波动 < 5-10 N。
+  线控制动可通过电磁模拟器实现可变踏板感（舒适/运动模式切换），但须保证模式切换无突变。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 踏板力与减速度关系须满足 ECE R13-H / GB 21670 踏板力限值
+- 踏板感在回收/液压切换、不同 SoC/温度下须保持一致（ΔF < 5-10 N）
+- 模拟器特性与减速度目标匹配，避免非线性突变
+- 空行程与总行程需在舒适区间，回位可靠
+- 踏板传感器冗余与诊断，防止非预期助力（ISO 26262）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（踏板特性建模与模拟器设计）
+- 踏板力-行程测量台架（SAE J2944 客观测量）
+- ETAS INCA（踏板感曲线在线标定）
+- Vector CANoe/CANalyzer（踏板信号仿真与诊断）
+- dSPACE/NI HIL（传感器故障与切换场景注入）
+- 主观评价车辆与评分体系
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - braking
 - pedal-feel
+- pedal-simulator
+- brake-by-wire
+- calibration
+- subjective-evaluation
 - iso-26262
-- autosar

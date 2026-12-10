@@ -1,69 +1,204 @@
 name: smartphone-integration-008
-version: 1.0.0
+version: 2.0.0
 category: infotainment
 domain: automotive
 subcategory: smartphone-integration
-description: Expert skill in smartphone integration focusing on infotainment domain
-  applications.
+description: 手机互联与投屏系统工程。覆盖 CarPlay/Android Auto/HiCar 等协议栈、USB/Bluetooth/Wi-Fi Direct 连接与认证、屏幕与音频流传输、输入事件回传、手机—车机权限隔离及连接稳定性。
 use_cases:
-- INFOTAINMENT system development
-- Smartphone Integration optimization
-- Production ECU implementation
+- USB 或无线方式连接手机并自动启动互联协议
+- 手机 App 投屏到车机中控屏并反向触控操作
+- 车机麦克风/扬声器与手机语音助手协同
+- 通话/音乐/导航音频路由切换与优先级管理
+- 连接断开后的自动重连与状态恢复
+- 多手机轮换连接与用户偏好记忆
+- 互联过程中手机来电/通知的安全提示（勿扰驾驶）
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in smartphone integration for automotive infotainment systems.
+- ISO/SAE 21434:2021（手机互联链路的配对鉴权与数据保护）
+- ISO 15005:2017（互联界面的驾驶干扰控制）
+- ISO 15006:2011（音频路由与可听性）
+- Bluetooth SIG Core Specification 5.4 / IAP2 / Android Auto Protocol
+- GDPR (EU) 2016/679（手机联系人/消息数据最小化与授权）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  互联系统由车机主机（SoC + 互联协议栈）、USB/Bluetooth/Wi-Fi Direct 模块、屏幕/音频/输入设备与手机端 App 组成。协议栈负责会话建立、视频流解码、音频路由与输入事件映射。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：手机连接 → 协议握手/认证 → 能力协商 → 视频流/音频流 → 车机解码渲染 → 触控/按键事件回传 → 手机响应。
 
 
-  ## Deliverables
+  系统通过 USB 2.0/3.0（数据 + 充电）、Bluetooth 5.x、Wi-Fi Direct 5 GHz；车机内部 A2B/以太网 与整车控制器交互，供电与接地按 USB 5 V/1.5~2.4 A 充电；无线连接下车机与手机均需功耗管理 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：连接层负责发现/配对/认证，传输层处理流媒体与QoS，交互层做输入映射与驾驶状态限制；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  互联建立经历设备发现、配对/证书认证、能力协商与会话建立四步。视频流采用 H.264/H.265 编码经 Wi-Fi Direct 或 USB 传输，车机端低延迟解码；音频按通话/媒体/通知分类路由到车机扬声器。触控与物理按键事件经协议回传手机。驾驶状态下限制可交互功能（如视频播放、复杂菜单），仅保留导航/音乐/通话。
+
+
+  核心实现机制包括：蓝牙配对 + 证书认证；Wi-Fi Direct P2P 连接；视频流解码与缓冲；音频分类路由与 ducking；输入事件映射；会话保持与快速重连；权限最小化与数据沙箱。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - 无线互联的视频流时延应 <100 ms，否则触控“不跟手”
+
+  - 驾驶中必须屏蔽视频类 App 与复杂输入，符合 ISO 15005
+
+  - 配对与认证需防中间人，禁止自动连接未知设备
+
+  - 手机联系方式/消息数据须最小化访问并明确授权
+
+  - 多手机切换需清晰的用户反馈与会话隔离
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | 视频分辨率 | 720p~1080p | 按协议 |
+
+  | 视频帧率 | 30~60 fps | 低延迟模式 |
+
+  | 端到端时延 | < 100 ms | 触控到画面 |
+
+  | USB 充电电流 | 1.5~2.4 A | BC1.2/PD |
+
+  | Wi-Fi 频段 | 5 GHz | Wi-Fi Direct |
+
+  | 音频采样率 | 48 kHz | A2B/蓝牙 |
+
+  | 重连时间 | < 5~10 s | 断链恢复 |
+
+  | 配对认证 | 证书 + PIN | 防中间人 |
+
+  | 同时连接设备 | 1~2 台 | 可轮换 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  互联界面须遵循 ISO 15005：行驶中限制通知弹窗与视频播放，重要提示以语音/简短图标呈现。音频路由须保证紧急提示（倒车/碰撞预警）优先于手机音频，不被导航/音乐完全掩蔽。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 互联异常或驾驶状态不允许时暂停投屏交互，回退车机原生界面，安全提示音优先 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：蓝牙/Wi-Fi 干扰导致断连；协议版本不匹配导致握手失败；视频解码卡顿；音频路由错误（通话无声）；手机权限拒绝导致功能受限。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | 频繁断连 | 无线干扰/距离过远 | 链路质量监控 + 重连状态机 | 自动重连并提示用户 |
+
+  | 音频无声 | 路由配置错误 | 音频焦点检测 + 默认回退 | 切回车机音频并提示 |
+
+  | 投屏卡帧 | 解码资源不足 | 帧率/缓冲监控 | 降分辨率或暂停投屏 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  互联协议栈运行在车机 SoC，通过 A2B 将音频送入功放，通过车载以太网/LVDS 驱动屏幕；输入事件经 USB HID 或蓝牙 HID 回传。与车身CAN交换挡位/车速信号用于驾驶状态判断。UDS 0x22 读取互联状态与版本，0x2E 写入配对配置。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  协议一致性测试（IAP2/AA/HiCar 认证）；无线干扰与重连测试；音视频时延与同步测量；HIL 注入挡位/车速信号验证驾驶限制；整车验证多手机轮换、通话与导航音频切换。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 注入车速/挡位变化与连接中断信号，验证投屏限制、音频优先级与重连恢复；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：实车验证连接成功率 >98%、重连 <10 s、视频时延 <100 ms、驾驶限制 100% 生效；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ISO/SAE 21434:2021（手机互联链路的配对鉴权与数据保护） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  互联体验的稳定性取决于协议栈与手机系统版本的兼容性，需建立机型/系统版本兼容矩阵并持续回归。无线互联应优先 5 GHz 以减少干扰。用户隐私保护要点：联系人/消息仅在用户明确授权后访问，会话数据加密且在断开后清理，禁止车机留存手机私有数据。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 互联界面须符合 ISO 15005，行驶中限制视频与复杂交互
+- 配对认证防中间人，禁止自动连接未知设备
+- 紧急提示音优先于手机音频
+- 音视频时延 <100 ms，支持快速重连
+- 手机数据最小化访问，断开后清理会话
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（车身信号与诊断仿真）
+- Bluetooth/Wi-Fi 协议分析仪（链路调试）
+- Android Auto / CarPlay 认证工具
+- dSPACE HIL（驾驶状态注入）
+- 音视频分析仪（时延与同步测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - infotainment
-- smartphone-integration
-- iso-26262
-- autosar
+- smartphone
+- carplay
+- android-auto
+- iso-15005
+- privacy

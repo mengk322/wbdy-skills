@@ -1,68 +1,84 @@
 name: satellite-006
-version: 1.0.0
+version: 2.0.0
 category: telematics
 domain: automotive
 subcategory: satellite
-description: Expert skill in satellite focusing on telematics domain applications.
+description: 卫星通信与卫星导航增强技术。覆盖卫星电话/卫星数据链路（如铱星/天通）、GNSS 星基增强（SBAS：WAAS/EGNOS/北斗 SBAS）、卫星广播（RDS/TMC 数据）与应急通信备份。
 use_cases:
-- TELEMATICS system development
-- Satellite optimization
-- Production ECU implementation
+- 卫星通信链路（L/S/Ka 频段）与终端（相控阵/抛物面）设计
+- SBAS 星基增强（WAAS/EGNOS/BDSBAS）精度与完好性
+- 卫星数据广播（天气/TMC/地图更新）接收
+- 偏远无蜂窝区域的应急通信与 eCall 备份
+- 卫星链路预算（EIRP/G/T/链路余量）与可用度
+- 卫星终端天线跟踪与遮挡管理
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- RTCA DO-229（SBAS/WAAS 机载设备标准，参考）
+- ICAO Annex 10（卫星导航标准）
+- ITU-R（卫星频段与轨道）
+- IS-GPS-200 / BeiDou ICD（卫星导航接口）
+- ISO/SAE 21434:2021（通信安全）
+- 3GPP NTN（非地面网络，演进）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  卫星相关功能分两类：卫星导航增强（SBAS，接收 L 频段增强信号提升 GNSS 精度/完好性）与卫星通信（双向语音/数据，覆盖无蜂窝区域）。
 
+  | 系统 | 频段 | 用途 |
+  |---|---|---|
+  | SBAS（WAAS/EGNOS/BDSBAS） | L1/L5 | 定位增强（米级/完好性） |
+  | 卫星电话（Iridium/天通） | L/S | 语音/低速数据 |
+  | 卫星宽带（Ka） | Ka | 高速数据（车用有限） |
+  | 卫星广播 | L/S | 数据广播（TMC/天气） |
 
-  Expert in satellite for automotive telematics systems.
+  ## 2. 卫星导航增强（SBAS）
 
+  - SBAS 通过地球同步卫星广播电离层/轨道/钟差改正与完好性信息，提升 GNSS 精度（典型 1-3 m）与完好性（可信度，航空级要求）。
+  - 车载应用：高精度定位（辅助 ADAS/自动驾驶）、可靠定位（农村/开阔区域）；接收机需支持 SBAS PRN 与改正数解算。
+  - 完好性监测：RAIM/SBAS 完好性信息，检测定位不可信情况（危险引导防护）。
 
-  ## Approach
+  ## 3. 卫星通信
 
+  - 链路预算：EIRP（等效各向同性辐射功率）、G/T（接收品质因数）、自由空间损耗、链路余量决定可用度；L 频段穿透性好但带宽低。
+  - 终端天线：相控阵（电子扫描，无机械）或小型抛物面，需跟踪卫星（低轨星快速移动）；车顶安装，遮挡（建筑/树木）影响大。
+  - 应用：偏远地区应急通信、车队管理、eCall 卫星备份（当地面网络不可用）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与可靠性
 
-  2. Design solution following AUTOSAR patterns
+  - 通信链路鉴权加密（ISO/SAE 21434），防伪造/窃听。
+  - 卫星信号弱（尤其室内/城市），需高灵敏度接收与遮挡管理（多星座/多卫星冗余）。
+  - SBAS 完好性信息用于安全相关定位（如自动驾驶），失效须降级到基础 GNSS/惯导。
+  - 诊断：信号强度/载噪比/锁定状态监测，异常报 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 卫星信号模拟器（SBAS/通信链路）测试精度、完好性与可用度。
+  - 外场测试（开阔/城市/偏远）验证覆盖与遮挡表现。
+  - 链路预算验证与天线方向图测试。
+  - 安全测试（鉴权/加密）与通信安全合规（ISO/SAE 21434）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- SBAS 增强须提升定位精度与完好性，失效须降级到基础 GNSS
+- 卫星通信链路须做链路预算保证可用度
+- 终端天线须跟踪卫星并管理遮挡（城市/树木）
+- 卫星通信须鉴权加密（ISO/SAE 21434）
+- 信号强度/锁定状态须监测诊断
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 卫星信号模拟器（SBAS/GNSS/卫星通信）
+- 链路预算分析工具
+- 天线方向图与射频测试系统
+- Vector CANoe（卫星终端通信与诊断）
+- 外场测试（开阔/城市/偏远地区）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - telematics
 - satellite
-- iso-26262
-- autosar
+- sbas
+- waas
+- egnos
+- satellite-communication
+- integrity

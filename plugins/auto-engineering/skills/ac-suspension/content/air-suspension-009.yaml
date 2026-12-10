@@ -1,68 +1,114 @@
 name: air-suspension-009
-version: 1.0.0
+version: 2.0.0
 category: suspension
 domain: automotive
 subcategory: air-suspension
-description: Expert skill in air suspension focusing on suspension domain applications.
+description: 空气悬架（Air Suspension）控制系统。覆盖空气弹簧与可变刚度/高度调节原理、压缩机/储气罐/分配阀/排气阀执行机构、车身高度闭环控制与姿态调节（迎宾/装载/高速降低）、漏气与压缩机过温诊断、失效降级策略，以及高度精度、调节时间与平顺性/操稳验证。
 use_cases:
-- SUSPENSION system development
-- Air Suspension optimization
-- Production ECU implementation
+- 空气悬架系统架构与部件选型（空气弹簧、压缩机、储气罐、分配阀、高度传感器）
+- 车身高度闭环控制（充气/排气）与高度目标管理（迎宾/装载/高速/越野模式）
+- 车身姿态控制（前/后/单角独立调节）与侧倾/俯仰补偿
+- 双腔/多腔空气弹簧刚度切换与可变刚度调节策略
+- 漏气检测、压缩机过温/超时保护与压力/高度诊断
+- 失效降级：漏气/断电时保持高度或缓慢泄气到安全高度
+- HIL 故障注入与整车高度精度/调节时间/平顺性操稳验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（空气悬架功能安全，高度失控导致失稳，ASIL-B/C）
+- ISO 21448:2022（SOTIF，高度误调导致车身姿态异常）
+- ISO 2631-1:1997（平顺性评价，空气弹簧隔振效果）
+- GB/T 4970-2009（汽车平顺性试验方法）
+- QC/T 相关（空气弹簧与悬架部件性能要求）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/DTC、E2E、Diag）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  空气悬架用空气弹簧替代传统螺旋弹簧，通过改变气囊内气压/容积调节刚度与车身高度，常与 CDC 自适应阻尼组合。
 
+  | 部件 | 作用 | 关键参数 |
+  |---|---|---|
+  | 空气弹簧 | 承载 + 隔振 + 高度/刚度调节 | 单腔/双腔/三腔 |
+  | 压缩机 | 提供压缩空气 | 压力 0.8-1.2 MPa，流量 20-40 L/min |
+  | 储气罐 | 储能 | 容积 5-15 L |
+  | 分配阀/排气阀 | 各轮充排气 | 响应时间 < 100 ms |
+  | 高度传感器 | 车身高度反馈 | 分辨率 1-5 mm |
 
-  Expert in air suspension for automotive suspension systems.
+  ## 2. 工作原理
 
+  - 刚度调节：空气弹簧刚度 k ≈ n·p·A²/V（n 多变指数，p 压力，A 有效面积，V 容积）。双腔/多腔通过切换附加气室改变 V 实现刚度分级（柔软/标准/运动）。
+  - 高度调节：控制器比较目标高度与实际高度，驱动压缩机+分配阀充气（升高）或排气阀放气（降低），形成闭环。
+  - 模式：迎宾（降低 20-40 mm）、装载（升高 20-40 mm）、高速（降低 10-20 mm 降风阻/重心）、越野（升高 30-60 mm）。
 
-  ## Approach
+  ## 3. 控制策略
 
+  1. 高度闭环：PID/模糊控制，充气/排气占空比调节，避免超调（超调 < 5-10 mm）。
+  2. 姿态独立控制：四角高度独立调节，抑制侧倾/俯仰；结合横向加速度/车速前馈。
+  3. 车速自适应：高速自动降低车身（迟滞 10-20 km/h 防频繁切换）。
+  4. 漏气/故障诊断：监测压力建立速率与高度变化，偏差超阈值判定漏气；压缩机温度模型防止过温（> 120-150°C 保护）。
+  5. 失效降级：漏气/断电 → 保持当前高度或缓慢泄气到安全高度，限制车速并告警。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数表（设计参考区间）
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 系统工作压力 | 0.8-1.2 MPa | 空气弹簧 |
+  | 高度调节范围 | ±30-60 mm | 相对标称 |
+  | 高度控制精度 | ±3-5 mm | 静态 |
+  | 高度调节时间 | 5-20 s | 取决于压差 |
+  | 压缩机流量 | 20-40 L/min | 充气速度 |
+  | 刚度切换档位 | 2-3 档 | 双/三腔 |
+  | 压缩机保护温度 | 120-150°C | 过温保护 |
+  | 高度超调 | < 5-10 mm | 平顺性 |
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与安全机制
 
-  4. Validate per ISO 26262 requirements
+  - 漏气/压力不足：单角/整体高度下降 → 检测压力建立失败，降级并限幅高度请求，点亮警告灯。
+  - 高度传感器故障：冗余/交叉校验，故障 → 回退默认高度或固定策略。
+  - 压缩机过温/堵转：温度模型 + 电流监控 → 停机冷却，限制调节次数。
+  - 非预期高度变化（SOTIF/功能安全）：高度指令 plausibility 与车速/门状态联锁（如开门禁止大幅升降）。
+  - 安全状态：异常 → 保持或缓慢到安全高度，避免高速低高度或单角失衡。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - 台架：空气弹簧刚度-高度特性、压缩机流量/压力曲线、阀响应、泄漏率测试。
+  - HIL：注入漏气、传感器故障、压缩机过温、E2E 错误，验证降级与安全状态。
+  - 整车：高度精度与调节时间、迎宾/装载/高速模式切换、平顺性（ISO 2631 / GB/T 4970）、侧倾/俯仰姿态。
+  - 标准符合性：ISO 26262 安全目标、ISO 21448 场景分析、部件性能与型式认证要求。
 
+  ## 7. 布置与标定流程
 
-  - Technical specification
+  空气悬架标定涵盖气动、控制与整车三个层面：
+  1. 空气弹簧特性：不同载荷/高度下刚度与承载特性台架测量，建立压力-高度-刚度 Map；
+  2. 气动系统：压缩机流量-压力曲线（20-40 L/min @ 0.8-1.2 MPa）、储气罐容积与充放气时间；
+  3. 高度控制：PID 参数标定，静态精度 ±3-5 mm、超调 < 5-10 mm、调节时间 5-20 s；
+  4. 模式标定：迎宾/装载/高速/越野各目标高度与车速/门状态联锁门限（迟滞 10-20 km/h）；
+  5. 姿态控制：结合横向加速度/车速前馈，四角独立调节抑制侧倾/俯仰。
+  低温环境下空气弹簧刚度变化与压缩机效率下降需补偿；高原低气压环境下最大高度与承载能力下降需标定退化策略。
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 高度/刚度调节受压缩机流量与压力限制，调节时间 5-20 s
+- 实时性：高度控制周期 20-50 ms，姿态前馈需与车速同步
+- 漏气/断电等失效须进入安全高度或保持策略，防止失衡
+- 高度变化需与车速/门状态联锁，避免非预期升降（SOTIF）
+- 空气弹簧与 CDC 协同，姿态控制不得干扰 ESC 稳定性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（高度控制与空气弹簧建模）
+- dSPACE/NI HIL（漏气/传感器/压缩机故障注入）
+- Vector CANoe/CANalyzer（E2E 与诊断测试）
+- ETAS INCA（高度模式与刚度标定）
+- AMESim（气动系统仿真）
+- 四立柱/道路试验系统（高度精度与平顺性验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - suspension
 - air-suspension
+- air-spring
+- ride-height
+- variable-stiffness
+- cdc
 - iso-26262
-- autosar

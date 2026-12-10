@@ -1,68 +1,85 @@
 name: v2i-communication-009
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: v2i-communication
-description: Expert skill in v2i communication focusing on v2x domain applications.
+description: 车-基础设施（V2I）通信应用。覆盖路侧单元（RSU）与交通信号灯信息（SPAT/MAP）、限速/路况/施工区信息（RSI）、车速引导（GLOSA）、以及路口协同与安全应用。
 use_cases:
-- V2X system development
-- V2I Communication optimization
-- Production ECU implementation
+- RSU 部署与 MAP（路口地图）/SPAT（信号相位）消息解析
+- 车速引导（GLOSA）与绿波通行算法
+- 道路危险/施工区/限速信息（RSI）广播与提示
+- 路口碰撞预警（ICW）与红灯违规预警（RLVW）
+- V2I 消息可靠性（RSU 覆盖/切换）与降级策略
+- V2I 应用 HIL 与智能路口外场验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- SAE J2735（MAP/SPAT/RSI 消息字典）
+- ETSI TS 102 637（DENM/RSM/SPATEM/MAPEM）
+- 3GPP TS 23.285（V2X 架构）
+- ISO/SAE 21434:2021（通信安全）
+- UNECE R155（CSMS）
+- ISO 21448 SOTIF（功能不足）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  V2I 由路侧单元（RSU）、交通信号控制器、中心平台与车载 OBU 组成，广播 MAP/SPAT/RSI 等消息。
 
+  | 消息 | 内容 | 频率 | 用途 |
+  |---|---|---|---|
+  | MAP | 路口几何/车道/连接关系 | 1-10 s | 路口地图 |
+  | SPAT | 信号灯相位/剩余时间 | 1-10 Hz | 信号状态 |
+  | RSI | 路况/施工/限速/天气 | 事件触发 | 危险提示 |
+  | RSM | 路侧感知目标 | 10 Hz | 协同感知 |
 
-  Expert in v2i communication for automotive v2x systems.
+  ## 2. 工作原理
 
+  - 信号信息：RSU 从信号机获取相位与剩余时间，广播 SPAT + MAP；车辆解析后得到"当前车道在剩余绿灯时间内能否通过"。
+  - 车速引导（GLOSA）：根据 SPAT 与车辆位置/速度，计算建议车速（绿波通过或最小停车），提示驾驶员或自适应巡航跟随，降低油耗与停车。
+  - 危险信息：RSI 广播前方施工/事故/限速/恶劣天气，车辆 HMI 提示或触发 ADAS 响应。
+  - 路口应用：ICW（路口碰撞预警）结合SPAT与V2V目标，RLVW（红灯违规预警）防止闯红灯。
 
-  ## Approach
+  ## 3. 定位与地图匹配
 
+  - MAP 中的车道/连接点与车辆定位（GNSS + 高精地图）匹配，确定车辆所处车道与信号组。
+  - 定位误差（典型 1-5 m）影响 GLOSA 准确性，需地图匹配与置信度处理。
+  - 时间同步：SPAT 时间戳对齐，补偿消息传播延迟。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与可靠性
 
-  2. Design solution following AUTOSAR patterns
+  - 消息签名鉴权（C-V2X 证书/IEEE 1609.2），防伪造信号信息（可导致危险引导）。
+  - RSU 覆盖切换：进入/离开 RSU 覆盖时消息源切换，避免中断；无 V2I 覆盖时降级到本车传感器/地图。
+  - SOTIF：SPAT 错误/延迟场景需验证不产生危险引导。
+  - 隐私：V2I 通常不暴露车辆身份（上行可选假名）。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL：注入 MAP/SPAT/RSI 消息验证 GLOSA 与提示逻辑。
+  - 外场：智能路口实车测试（绿灯通过率/停车次数/告警准确性）。
+  - 一致性：SAE J2735 / ETSI 消息格式测试。
+  - 安全：伪造 SPAT 消息的渗透测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- SPAT/MAP 消息须符合 SAE J2735/ETSI 标准并做时间同步
+- GLOSA 须处理定位误差与消息延迟，避免错误引导
+- V2I 消息须签名鉴权防伪造（ISO/SAE 21434, R155）
+- 无 RSU 覆盖时须降级到本车传感器/地图
+- 须通过 HIL 与智能路口外场测试验证应用效果
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2I 消息仿真与注入）
+- dSPACE/NI HIL（GLOSA 与告警算法验证）
+- SUMO/NS-3（交通与网络仿真）
+- 高精地图与 GNSS/惯导测试设备
+- 智能路口 RSU 外场测试平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
-- v2i-communication
-- iso-26262
-- autosar
+- v2i
+- rsu
+- spat
+- map
+- glosa
+- traffic-safety

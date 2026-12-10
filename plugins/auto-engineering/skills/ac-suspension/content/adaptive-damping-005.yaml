@@ -1,68 +1,112 @@
 name: adaptive-damping-005
-version: 1.0.0
+version: 2.0.0
 category: suspension
 domain: automotive
 subcategory: adaptive-damping
-description: Expert skill in adaptive damping focusing on suspension domain applications.
+description: 自适应阻尼（Adaptive Damping / CDC 连续阻尼控制）系统。覆盖可变阻尼减振器（电磁阀/磁流变）特性、阻尼力-电流-速度映射、天棚/加速度驱动阻尼控制策略、舒适/运动模式标定、电磁阀响应与故障降级，以及台架阻尼特性与整车平顺性/操稳验证。
 use_cases:
-- SUSPENSION system development
-- Adaptive Damping optimization
-- Production ECU implementation
+- 可变阻尼减振器选型（CDC 电磁阀式 / 磁流变 MR 式）与阻尼特性设计
+- 阻尼力-电流-活塞速度映射（Map）建模与标定
+- 基于车身/轮加速度的天棚（Skyhook）与加速度驱动阻尼（ADD）控制实现
+- 舒适/运动/自适应多模式阻尼特性与驾驶性标定
+- 电磁阀响应延迟、滞环与温度特性补偿
+- 失效降级：电磁阀故障时退化为固定阻尼/默认模式
+- 台架阻尼力测试、整车平顺性与操稳（侧倾/俯仰）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 2631-1:1997（人体全身振动评价，平顺性指标）
+- ISO 26262:2018（自适应阻尼功能安全，阻尼失控，ASIL-B）
+- ISO 21448:2022（SOTIF，阻尼误调导致车辆响应异常）
+- GB/T 4970-2009（汽车平顺性试验方法）
+- QC/T 545（汽车减振器性能要求及试验方法）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/DTC、E2E 保护）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  自适应阻尼通过实时改变减振器阻尼力，在舒适与操控之间动态权衡。主流方案为 CDC（Continuous Damping Control，电磁阀调节节流孔面积）与磁流变（MR）减振器。
 
+  | 方案 | 原理 | 阻尼范围 | 响应 |
+  |---|---|---|---|
+  | CDC 电磁阀 | 改变节流阀开度 | 阻尼力 300-2500 N | 20-50 ms |
+  | 磁流变 MR | 磁场改变流体屈服应力 | 阻尼力 500-3000 N | < 20 ms |
+  | 多级开关阀 | 分档阻尼 | 2-4 级 | 10-30 ms |
 
-  Expert in adaptive damping for automotive suspension systems.
+  系统组成：车身/轮加速度传感器、ECU、电流驱动（PWM）与四个可变阻尼减振器。
 
+  ## 2. 阻尼特性与控制
 
-  ## Approach
+  - 阻尼力 F_d = f(v_piston, I)，其中 I 为电磁阀电流（典型 0-2 A），v_piston 为活塞速度。低速阻尼（< 0.3 m/s）影响操稳，高速阻尼（0.3-1 m/s）影响冲击与平顺。
+  - 天棚控制（Skyhook）：F_desired = −c_sky · v_body，抑制车身垂向速度；需结合轮端阻尼避免车轮离地。
+  - ADD（Acceleration Driven Dampers）：按车身加速度符号切换高/低阻尼，实现简单、鲁棒。
+  - 控制输出映射为电流 I，经 PWM 驱动电磁阀，须补偿阀滞环与响应延迟。
 
+  ## 3. 模式与标定
 
-  1. Analyze requirements against automotive standards
+  - 舒适模式：整体降低阻尼，强调隔振；运动模式：提高阻尼，抑制侧倾/俯仰。
+  - 自适应模式：根据车速、转向、油门/制动、路面激励在线切换阻尼（如高速/弯道提高阻尼）。
+  - 标定目标：车身加速度 RMS（ISO 2631）与轮胎接地率之间平衡；阻尼切换平顺无冲击。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 关键参数表（设计参考区间）
 
-  3. Implement with safety and security considerations
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 电磁阀电流范围 | 0-2 A | PWM 驱动 |
+  | 阻尼力调节范围 | 300-3000 N | 取决于方案 |
+  | 阀响应时间 | 20-50 ms | CDC 典型 |
+  | 控制周期 | 10-20 ms | 实时 |
+  | 加速度传感器量程 | ±2-4g | 车身/轮 |
+  | 活塞速度范围 | 0-1 m/s | 低速/高速分区 |
+  | 阻尼切换冲击 | < 0.05g | 平顺性 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与安全机制
 
+  - 电磁阀卡滞/断路 → 阻尼固定在默认中值，功能降级，点亮警告灯。
+  - 加速度传感器漂移/失效 → 回退到开环默认电流或固定阻尼；与车身模型交叉验证。
+  - 阻尼误调（SOTIF）：异常路面/传感器噪声导致错误高阻尼 → 限制切换频率与幅值。
+  - 通信/E2E：模式请求信号经 E2E 保护；超时回退默认模式。
+  - 安全状态：任何故障 → 固定中等阻尼，保证基本平顺与操稳。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：减振器示功机测 F-v-I 特性、阻尼调节比、响应延迟与滞环（QC/T 545）。
+  - HIL：注入传感器故障、阀断路、E2E 错误，验证降级与安全状态。
+  - 整车：随机路面/减速带平顺性（ISO 2631 / GB/T 4970）、双移线操稳、模式切换冲击。
+  - 标准符合性：ISO 26262 安全目标、ISO 21448 场景分析与型式认证相关要求。
 
-  - Technical specification
+  ## 7. 传感器布置与标定流程
 
-  - Implementation (C/C++/Model)
+  自适应阻尼需合理布置加速度传感器并标定阻尼 Map：
+  1. 传感器布置：车身四角垂直加速度传感器（±2-4g），部分方案含轮加速度与车身高度；
+  2. 阻尼 Map 标定：示功机测不同电流（0-2 A）与活塞速度下的阻尼力，建立 F(v,I) 查表与插值；
+  3. 控制律参数：天棚阻尼系数 c_sky、ADD 高低阻尼阈值与切换滞环，避免频繁切换（< 5-10 Hz）；
+  4. 阀响应补偿：电磁阀 20-50 ms 延迟与滞环，前馈补偿防阻尼超调；
+  5. 整车验证：随机路面（ISO 8608）、减速带冲击、双移线操稳，评估车身加速度 RMS 与轮胎接地率。
+  磁流变方案响应更快（< 20 ms）但成本更高，控制律需适配其特有的屈服应力滞环特性。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 阻尼力受电磁阀带宽与滞环限制，控制需做延迟与滞环补偿
+- 实时性：控制周期 10-20 ms，加速度采样同步
+- 失效须退化为固定/默认阻尼，保证基本平顺性与操稳
+- 阻尼切换需平顺（冲击 < 0.05g），避免可感知的突变
+- 与 ESC/转向协同，阻尼策略不得干扰车辆稳定性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（阻尼控制律与减振器建模）
+- 减振器示功机（F-v-I 特性台架测试）
+- dSPACE/NI HIL（传感器/阀故障注入）
+- Vector CANoe/CANalyzer（E2E 与诊断测试）
+- ETAS INCA（阻尼 Map 与模式标定）
+- 四立柱/道路试验系统（平顺性与操稳验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - suspension
 - adaptive-damping
+- cdc
+- magnetorheological
+- skyhook
+- ride-comfort
 - iso-26262
-- autosar

@@ -1,68 +1,95 @@
 name: asil-decomposition-016
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: asil-decomposition
-description: Expert skill in asil decomposition focusing on safety domain applications.
+description: ASIL 分解方法学，依据 ISO 26262 将高 ASIL 安全目标分配到多个独立性要素。覆盖分解规则（ASIL D→B(D)+B(D)）、独立性/无干扰论证、共因失效控制、冗余要素分配与分解后的独立性验证。
 use_cases:
-- SAFETY system development
-- Asil Decomposition optimization
-- Production ECU implementation
+- ASIL D 安全目标分解为 ASIL B(D)+ASIL B(D) 冗余通道
+- 分解要素独立性（Freedom from Interference）与共因失效 β 因子分析
+- 安全机制分解：监控通道与被监控通道的 ASIL 继承
+- 同轴/同芯片两通道的分解可行性评估与相关失效分析 DFA
+- 分解后 FMEDA 与随机硬件失效指标重新计算
+- 分解方案的安全论证与独立性确认评审
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018 Part 4（ASIL 分解规则与独立性要求）
+- ISO 26262:2018 Part 9（相关失效分析 DFA）
+- ISO 26262:2018 Part 3（危害分析与 ASIL 评定）
+- IEC 61508:2010（功能安全完整性等级分解）
+- ISO 26262:2018 Part 5（硬件架构度量）
+instructions: |
+  ## 1. 分解基本原理
 
-  ## Core Competencies
+  ASIL 分解允许将一个高 ASIL 要求分配到多个独立性要素，各要素以较低 ASIL 实现，但组合后仍满足原安全目标。核心前提是要素间"充分独立"，避免相关失效使分解失效。
 
+  | 原 ASIL | 允许分解组合 | 说明 |
+  |---|---|---|
+  | ASIL D | D(D)+A(D) 或 B(D)+B(D) | 常用 B+B，均衡复杂度 |
+  | ASIL C | C(C)+A(C) 或 B(C)+B(C) | |
+  | ASIL B | B(B)+A(B) | |
+  | ASIL A | 不可再分解 | 保持 A |
+  | QM | 不参与分解 | QM 不继承 ASIL |
 
-  Expert in asil decomposition for automotive safety systems.
+  括号内为"继承的 ASIL"，表示分解后的要素需满足的安全完整性来源。
 
+  ## 2. 分解规则（ISO 26262 Part 4）
 
-  ## Approach
+  - 只有安全目标或ASIL要求可被分解，功能安全概念中的要求需保持可追溯。
+  - 分解产生的要素必须实现同一安全目标，且组合后覆盖原目标。
+  - ASIL D 分解为 B(D)+B(D) 时，每个 B 通道按 ASIL B 开发，但需额外考虑相关失效。
+  - 分解不得降低原有安全目标的 ASIL；QM 要素不能通过分解"升级"。
+  - 分解后各要素仍须满足对应 ASIL 单点故障度量与潜伏故障度量。
 
+  ## 3. 独立性与相关失效
 
-  1. Analyze requirements against automotive standards
+  ### 3.1 独立性判据
+  - 物理分离：不同芯片/不同电源/不同 PCB 区域，避免共因物理损伤。
+  - 逻辑独立：不同软件分区、不同编译器优化、独立的需求来源。
+  - 时序独立：不同的采样时钟与执行相位，避免共模时序故障。
 
-  2. Design solution following AUTOSAR patterns
+  ### 3.2 相关失效分析 DFA
+  - 共因失效 CCF：使用 β 因子模型量化，典型 β=1%-10%（同芯片高、异芯片低）。
+  - 级联失效：一个要素失效导致另一个失效（如电源短路波及两通道），需隔离或证明不发生。
+  - 独立性论证需形成安全论证文件（Safety Case），包含 DFA 报告与独立性证据。
 
-  3. Implement with safety and security considerations
+  ## 4. 分解方案示例
 
-  4. Validate per ISO 26262 requirements
+  以制动扭矩监控为例：主制动控制通道 ASIL B(D) + 独立监控通道 ASIL B(D)。主通道计算目标扭矩并驱动执行器，监控通道独立采样轮速/压力并校验合理性，超差时触发安全状态。两通道使用不同 MCU、不同电源域、不同编译器，传感器信号分别走独立 ADC，β 因子取 2%。
 
+  ## 5. 失效模式与验证
 
-  ## Deliverables
+  | 失效模式 | 后果 | 对策 |
+  |---|---|---|
+  | 两通道共因软件 Bug | 分解失效 | 异构实现+独立评审 |
+  | 共享电源故障 | 双通道同时失效 | 独立电源+监控 |
+  | 共模传感器漂移 | 监控失效 | 异源传感器交叉校验 |
+  | 级联通信错误 | 监控误判 | E2E 保护+隔离 |
 
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证方法：FMEDA 分别计算两通道 SPFM/LFM；故障注入验证一个通道失效时另一通道仍满足安全目标；独立性评审（DFA）由独立于开发的人员执行；安全论证经功能安全评估确认。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 分解前须完成危害分析与安全目标定义，分解不得改变原 ASIL 目标
+- 分解要素须满足独立性要求，相关失效 β 因子需量化并论证
+- ASIL D→B(D)+B(D) 时两通道均按 ASIL B 开发并考虑共因失效
+- QM 要素不得参与 ASIL 分解，分解后需保持需求可追溯性
+- 独立性论证须形成安全论证并通过独立功能安全评估
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ISO 26262 功能安全生命周期工具链（需求/追溯/确认）
+- FMEDA 工具（计算 SPFM/LFM/PMHF）
+- Polyspace/LDRA（相关失效与静态分析）
+- 故障注入 HIL 平台（dSPACE/NI）
+- 安全论证（Safety Case）管理工具
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- asil-decomposition
+- asil
+- decomposition
 - iso-26262
-- autosar
+- independence
+- dfa
+- functional-safety

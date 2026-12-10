@@ -1,68 +1,130 @@
 name: energy-management-002
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: energy-management
-description: Expert skill in energy management focusing on powertrain domain applications.
+description: 混合动力与电动车辆整车能量管理策略。覆盖规则型/等效油耗最小（ECMS）/模型预测控制（MPC）策略、SOC 轨迹规划、发动机最优工作线、再生制动协调与预测性能量管理。
 use_cases:
-- POWERTRAIN system development
-- Energy Management optimization
-- Production ECU implementation
+- HEV/PHEV 发动机与电机功率分配策略（规则型与 ECMS）开发
+- SOC 参考轨迹规划与 CD/CS 模式切换（PHEV 电量消耗/保持）
+- 基于导航地形与前车信息的预测性能量管理（MPC）
+- 再生制动与液压制动协调、能量回收率优化
+- 发动机启停/ev 纯电行驶边界与催化剂保温协同
+- 整车热管理与能量管理的耦合（电池加热/座舱空调能耗）
+- 能量管理策略的硬件在环与实车油耗/电耗验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩分配/模式切换安全目标 ASIL-B/C）
+- ISO 21448:2022（SOTIF，非预期模式切换导致动力异常）
+- ISO 15118-20:2022（V2G 与充电计划接口）
+- GB/T 19753:2013（轻型混合动力电动汽车能量消耗量试验方法）
+- AUTOSAR Classic 4.4（SWC 划分、E2E Profile 4 保护）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 能量管理架构
 
-  ## Core Competencies
+  上层 VCU 负责功率/扭矩请求分解，下层 ECU/MCU/TCU 执行：
 
+  | 层级 | 周期 | 功能 |
+  |---|---|---|
+  | 全局规划层 | 1-10 s | SOC 轨迹、导航/地形预测、驾驶模式选择 |
+  | 策略决策层 | 50-200 ms | 工作模式选择、功率分配、发动机启停决策 |
+  | 执行协调层 | 10-20 ms | 扭矩请求分配、转速同步、离合器/变矩器协调 |
 
-  Expert in energy management for automotive powertrain systems.
+  输入：加速踏板、车速、SOC、电池温度、导航坡度/限速、前车距离、驾驶模式。输出：发动机扭矩/转速目标、电机扭矩目标、制动回收扭矩、离合器状态。
 
+  ## 2. 经典策略
 
-  ## Approach
+  ### 2.1 规则型策略
+  - 基于阈值与滞回：SOC > 上限 → 纯电；SOC < 下限 → 发动机启动并充电；大扭矩请求 → 发动机+电机并联助力。
+  - 优点：实现简单、鲁棒；缺点：无法保证全局最优，需大量标定。
 
+  ### 2.2 ECMS（等效油耗最小化）
+  - 目标函数：J = P_fuel(t) + s(t) · P_elec(t)，s(t) 为等效因子，将电耗折算成油耗。
+  - 等效因子 s 由 SOC 反馈自适应调整（如 PID 控制 SOC 跟踪参考值），典型 s 范围 2-6。
+  - 每个控制周期枚举候选发动机工作点（转速/扭矩网格），选择 J 最小点；计算量适合 100 ms 级周期。
 
-  1. Analyze requirements against automotive standards
+  ### 2.3 MPC（模型预测控制）
+  - 预测时域典型 5-30 s，以车辆纵向动力学、电池等效电路与发动机燃油 MAP 为模型。
+  - 滚动优化求解功率序列，约束 SOC 边界、发动机工作区、排放/催化器温度。
+  - 车载实现常采用简化 QP 或查表化的显式 MPC，以满足实时性。
 
-  2. Design solution following AUTOSAR patterns
+  ## 3. SOC 轨迹与模式管理
 
-  3. Implement with safety and security considerations
+  | 模式 | 触发 | SOC 策略 |
+  |---|---|---|
+  | CD（电量消耗） | PHEV 满电出发 | 允许 SOC 下降至 15-20% |
+  | CS（电量保持） | 低电量/高速巡航 | SOC 围绕 25-35% 波动 |
+  | 强制充电 | 低 SOC + 高负载 | 发动机额外发电，SOC 回升 |
+  | 制动回收 | 减速工况 | 优先电制动，受限后液压补足 |
 
-  4. Validate per ISO 26262 requirements
+  - 模式切换滞回（典型 2-5% SOC）避免频繁切换；发动机启动需考虑催化器温度与 NVH。
+  -  predictive 控制：根据前方坡度提前充电（上坡前提高 SOC），下坡前预留回收容量。
 
+  ## 4. 再生制动协调
 
-  ## Deliverables
+  - 电机制动优先，液压制动补足；总制动扭矩 = 电机制动 + 液压制动，混合制动扭矩分配需保证踏板感一致。
+  - 回收功率受电池充电功率限制（SOP_chg）、电机能力与附着限制；低温/满电时回收能力下降，需平滑退换避免踏板"变软"。
+  - 与 ABS/ESC 协调：触发 ABS 时逐步退出电制动，避免制动距离变长。
 
+  ## 5. 失效与安全
 
-  - Technical specification
+  - 模式切换失败/离合器故障 → 进入安全扭矩路径，禁止非预期动力中断（ASIL-B/C，FTTI 典型 200-500 ms）。
+  - SOC/功率限幅信号经 E2E 保护； Suzuki/扭矩请求一致性由监控通道校验。
+  - 电池低温限制充电功率 → 回收降级，需通过 HMI 或制动踏板反馈驾驶员。
 
-  - Implementation (C/C++/Model)
+  ## 6. 验证方法
 
-  - Test cases and results
+  - 仿真：MATLAB/Simulink 前向仿真，WLTC/CLTC 工况油耗/电耗对比基线策略。
+  - HIL：注入 SOC 跳变、传感器故障、制动请求，验证模式状态机与安全路径。
+  - 实车：不同温度/海拔/载荷下的油耗电耗、SOC 轨迹跟踪、模式切换平顺性。
+  - 标定工具链：INCA/CANape 在线标定等效因子与阈值 MAP。
 
-  - Safety documentation
+  ## 7. 典型参数区间（供设计参考）
 
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 策略决策周期 | 50-200 ms | VCU 模式层 |
+  | SOC 工作窗口 | 20-80% | 保护电池寿命 |
+  | CD 终止 SOC | 15-20% | PHEV |
+  | CS 目标 SOC | 25-35% | 带滞回 |
+  | ECMS 等效因子 s | 2-6 | 自适应调整 |
+  | MPC 预测时域 | 5-30 s | 滚动优化 |
+  | 再生制动回收率 | 60-80% | 城市工况 |
+  | 模式切换 FTTI | 200-500 ms | ASIL-B/C |
+  ## 8. 实现与集成要点
+  - 分层调度：全局规划 1-10 s、策略决策 50-200 ms、执行协调 10-20 ms，各层通过共享状态接口交互，避免周期耦合。
+  - SOC 参考轨迹：由导航剩余里程、预计行程能耗与终点目标 SOC 反算，支持用户自定义目的地充电。
+  - 等效因子自适应：按 SOC 误差 PI 调节 s(t)，并限制变化率（典型 0.01-0.1/s），防止策略振荡。
+  - 预测信息降级：导航/前车信息丢失时回退到规则型策略，并平滑过渡等效因子，避免模式抖动。
+  - 扭矩请求仲裁：driver / ADAS / ESC / 能量管理请求分级仲裁，安全请求优先，所有请求带 E2E 计数器。
+  - 再生制动协同：电机制动扭矩斜率限制（典型 1000-5000 N·m/s）与液压建立时间匹配，保证踏板感一致。
+  - 标定数据：OOL 曲线、等效因子初值、SOC 窗口、模式滞回按温度/海拔分组，支持在线标定。
+  - 验收项：WLTC/CLTC 油耗电耗、SOC 轨迹跟踪误差（典型 < 3-5%）、模式切换次数与平顺性、回收率。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 扭矩分配与模式切换须满足驾驶性（无动力中断/无冲击）与功能安全要求
+- SOC 轨迹须兼顾油耗/电耗最优与电池寿命（避免深度充放）
+- 再生制动不得削弱制动效能，ABS 触发时必须协调退出
+- 能量管理信号（扭矩/SOC/功率限幅）需 E2E 保护
+- 计算复杂度须满足车载 MCU 预算（典型 100 ms 内完成）
+- 策略须支持全温域/老化边界与法规油耗测试工况
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（整车前向仿真与策略建模）
+- dSPACE/NI HIL（模式状态机与故障注入）
+- ETAS INCA / Vector CANape（在线标定）
+- Vector CANoe/CANalyzer（VCU-ECU-MCU 通信仿真）
+- Polyspace/Klocwork（安全相关代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - energy-management
-- iso-26262
-- autosar
+- ecms
+- mpc
+- soc
+- hybrid
+- regenerative-braking

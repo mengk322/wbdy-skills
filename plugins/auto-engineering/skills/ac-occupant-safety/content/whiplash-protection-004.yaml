@@ -1,69 +1,85 @@
 name: whiplash-protection-004
-version: 1.0.0
+version: 2.0.0
 category: occupant-safety
 domain: automotive
 subcategory: whiplash-protection
-description: Expert skill in whiplash protection focusing on occupant-safety domain
-  applications.
+description: 挥鞭伤（Whiplash）防护技术。覆盖追尾碰撞中乘员颈部保护：主动头枕/座椅机构、安全带预紧与载荷管理、座椅靠背与头枕几何设计、以及 Euro NCAP 挥鞭伤试验与生物力学评估。
 use_cases:
-- OCCUPANT-SAFETY system development
-- Whiplash Protection optimization
-- Production ECU implementation
+- 追尾碰撞乘员颈部动力学与挥鞭伤机理分析
+- 主动头枕/座椅机构（WIL/SAHR）触发与时机控制
+- 头枕几何（高度/到头部距离）与靠背刚度设计
+- 安全带预紧与载荷限制对颈部伤害的影响
+- 座椅/头枕生物力学（颈部力矩/NIC）仿真优化
+- Euro NCAP/IIHS 挥鞭伤试验与法规验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- Euro NCAP Whiplash Protection Test Protocol:2023
+- IIHS Seat/Head Restraint Evaluation
+- FMVSS 202a（头枕法规）
+- UNECE R25（头枕法规）
+- ISO 26262:2018（主动机构触发安全相关功能）
+- ISO 21448 SOTIF（误触发场景）
+instructions: |
+  ## 1. 伤害机理
 
-  ## Core Competencies
+  追尾碰撞时，座椅推动躯干前移，头部因惯性滞后，导致颈部过度后仰（挥鞭伤）。保护关键是减小头-躯干相对运动与颈部力矩。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 头枕到头部距离 | < 50-100 mm | 越小越好 |
+  | 头枕高度 | 覆盖耳部以上 | 有效支撑 |
+  | 主动头枕响应 | < 20-50 ms | 追尾早期前移 |
+  | 靠背刚度 | 适中（变形吸能） | 控制躯干加速度 |
+  | 颈部伤害指标 | NIC/Nkm（力矩） | 生物力学评估 |
 
-  Expert in whiplash protection for automotive occupant-safety systems.
+  ## 2. 防护技术
 
+  - 被动几何：头枕高度与到头部距离（Backset）优化，靠背形状与刚度匹配，减少头部滞后。
+  - 主动头枕（如 WIL/SAHR）：追尾检测后头枕/靠背快速前移（机械式由乘员躯干压力触发，或电子式由加速度传感器 + 作动器），提前接触头部，减小相对运动。
+  - 座椅骨架变形吸能：靠背受躯干冲击时可控变形，吸收能量并降低躯干加速度，减少颈部载荷。
+  - 安全带协同：预紧器 + 载荷限制器控制乘员运动（见 seatbelt-systems），避免过强约束增加颈部载荷。
 
-  ## Approach
+  ## 3. 触发与控制（主动式）
 
+  - 电子主动头枕：加速度传感器检测追尾（纵向加速度阈值与波形），控制器触发作动器（弹簧/烟火式）前移头枕，响应 < 20-50 ms。
+  - 功能安全（ISO 26262）：触发为安全相关（错误触发/漏触发均可致伤害），传感器冗余 + 诊断；误触发（非追尾场景）须通过 SOTIF 验证。
+  - 机械主动式（WIL）：利用乘员躯干压靠背的力 mechanical 释放头枕前移，无需电子触发（更可靠）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 设计优化
 
-  2. Design solution following AUTOSAR patterns
+  - 生物力学：用假人（如 BioRID）测量颈部力矩（Nkm）、NIC（颈部损伤准则）与头部相对位移。
+  - 参数优化（DOE）：头枕距离/高度、靠背刚度、吸能特性、安全带限力多参数联合优化，降低挥鞭伤风险而不牺牲其他碰撞保护。
+  - 座椅调节范围须覆盖不同身材乘员（身材矮小者头枕位置）。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - Euro NCAP 挥鞭伤试验（低速/中速追尾滑车试验，测量假人颈部指标）与 IIHS 座椅/头枕评级。
+  - 法规试验（FMVSS 202a/UNECE R25 头枕几何与强度）。
+  - 主动机构触发与时机测试（HIL + 滑车试验）与误触发（SOTIF）验证。
+  - 生物力学仿真（LS-DYNA 假人模型）与参数优化。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 头枕到头部距离须 < 50-100 mm 且高度覆盖耳部以上
+- 主动头枕响应须 < 20-50 ms，在颈部过度后仰前支撑头部
+- 主动触发须功能安全（冗余/诊断）并防误触发（SOTIF）
+- 座椅靠背须可控变形吸能，控制躯干加速度
+- 须通过 Euro NCAP/IIHS 挥鞭伤试验与法规验证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- LS-DYNA（乘员与座椅生物力学仿真）
+- 滑车试验台与 BioRID 假人（挥鞭伤试验）
+- MATLAB/Simulink（主动机构控制与触发算法）
+- dSPACE/NI HIL（主动式触发与故障注入）
+- DOE 优化工具（多参数联合优化）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - occupant-safety
-- whiplash-protection
-- iso-26262
-- autosar
+- whiplash
+- head-restraint
+- seat
+- biomechanics
+- euro-ncap
+- active-headrest

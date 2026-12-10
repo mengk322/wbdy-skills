@@ -1,68 +1,206 @@
 name: cloud-connectivity-012
-version: 1.0.0
+version: 2.0.0
 category: cloud
 domain: automotive
 subcategory: cloud-connectivity
-description: Expert skill in cloud connectivity focusing on cloud domain applications.
+description: 车云连接管理与弱网自适应通信。覆盖 T-Box 多运营商/eSIM 选网、APN 与 PDP 上下文管理、MQTT/HTTPS 双协议栈、TLS 双向认证、弱网重连退避、消息 QoS 与离线缓存策略。
 use_cases:
-- CLOUD system development
-- Cloud Connectivity optimization
-- Production ECU implementation
+- 双 SIM/eSIM 场景下按信号质量与资费策略自动选网切换
+- 建立并维护 MQTT 长连接，心跳与 Keepalive 适配隧道超时
+- 弱网/地下车库场景使用指数退避重连与本地消息持久化
+- OTA 大文件下载走 HTTPS 断点续传，遥测小消息走 MQTT
+- 证书到期前自动轮换，支持远程吊销与黑名单更新
+- 按消息等级配置 QoS 0/1/2 与去重（VIN + 序列号）
+- 连接故障分类上报（无服务/PDP 失败/TLS 握手失败）
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in cloud connectivity for automotive cloud systems.
+- ISO/SAE 21434:2021（车云链路 TARA、密钥管理与安全日志）
+- UNECE R155:2021（网络安全管理系统对通信安全的强制要求）
+- 3GPP TS 23.060（GPRS/EPS PDP 上下文与移动性管理）
+- RFC 7258 / RFC 8446 TLS 1.3（双向认证与前向保密）
+- OASIS MQTT 3.1.1/5.0（QoS、会话保持与遗嘱消息）
+- GB/T 40855-2021（远程服务与管理系统通信安全）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  连接栈自上而下为：应用层消息路由 → MQTT/HTTPS 客户端 → TLS/HSM 安全层 → TCP/IP → 模组 PPP/数据卡 → 多 SIM 管理。连接管理器维护链路质量评分（RSRP/SINR/丢包率）并驱动选网与重连状态机。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：应用消息 → QoS 队列 → TLS 加密 → MQTT CONNECT/PUBLISH → PDP 激活 → 蜂窝模组 → 云端 Load Balancer → 接入网关。
 
 
-  ## Deliverables
+  系统通过 蜂窝 LTE/5G（模组 AT 指令或数据卡）、车端 CAN FD 与车载以太网；云端 TCP 443/8883 与整车控制器交互，供电与接地按 T-Box 常电与 ACC 双路供电，深度休眠电流 < 2 mA，唤醒源包括定时器与 CAN 事件 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：连接策略层根据业务优先级为消息分配队列：安全告警最高，诊断快照次之，遥测常规最低；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  连接管理器以状态机运行（IDLE→PDP ACTIVE→TLS HANDSHAKE→MQTT CONNECTED→READY）。每次选网对多 SIM 打分，权重包含信号强度、运营商资费、漫游状态与历史成功率。MQTT 采用持久会话（Clean Session=0），断线期间消息入本地队列并带单调序号；重连后按序号补发，云端按 (VIN, seq) 去重。TLS 使用双向证书，私钥存于 HSM，会话票据缓存以缩短重连时延。
+
+
+  核心实现机制包括：指数退避重连（1 s~5 min 上限 + 随机抖动）；链路保活心跳 30~300 s 可标定；消息分级队列与容量上限；证书轮换采用双证书窗口；PDP 失败后按 APN 列表轮询；DoIP 诊断与云端通道共用物理链路时做 QoS 隔离。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - 心跳周期需大于 NAT 超时且小于运营商隧道空闲回收时间，典型 60~180 s
+
+  - 重连退避必须加随机抖动，避免大面积车辆同时恢复造成信令风暴
+
+  - MQTT 遗嘱消息（LWT）用于通知云端车辆异常离线
+
+  - 大文件下载与遥测分流，避免 OTA 占满上行带宽导致告警延迟
+
+  - 证书有效期建议 3~5 年，提前 90 天启动轮换并保留旧证书过渡窗口
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | 蜂窝制式 | LTE Cat.4/Cat.6 或 5G NSA/SA | 按车型配置 |
+
+  | 心跳周期 | 30~300 s | 典型 60~180 s |
+
+  | 重连退避 | 1 s~5 min + 抖动 | 指数退避 |
+
+  | MQTT QoS | 0/1/2 分级 | 告警用 QoS1/2 |
+
+  | TLS 版本 | 1.2/1.3（优先 1.3） | 双向认证 |
+
+  | 单连接并发消息 | 100~1000 msg/s | 取决于套餐带宽 |
+
+  | 本地离线队列 | 8~64 MB | 按 72 h 断网估算 |
+
+  | 证书有效期 | 3~5 年 | 提前 90 天轮换 |
+
+  | 选网切换判决周期 | 30~300 s | 基于信号与成功率评分 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  连接中断属于可用性问题，但不得影响制动/转向等安全功能；车端控制指令须在本地完成闭环，云端仅下发配置与标定。所有云端下发的控制类请求必须 SecOC/MAC 鉴权并设置有效时间窗，超时丢弃。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 链路失效时进入“离线自治”状态：车端按最后有效配置运行，缓存数据，恢复后补传并告警 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：SIM 欠费/被锁导致 PDP 激活失败；隧道 NAT 超时导致长连接假死；证书过期导致 TLS 握手失败；运营商网络拥塞导致消息乱序/重发；模组固件缺陷导致周期性掉线。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | PDP 激活失败 | SIM 欠费/APN 错误 | AT 返回码 + PDP 状态机超时 | 切换备用 SIM/APN 并上报连接故障 |
+
+  | 长连接假死 | NAT 超时/心跳丢失 | 心跳超时计数 + LWT | 指数退避重连，缓存未确认消息 |
+
+  | TLS 握手失败 | 证书过期/时间不同步 | 证书有效期检查 + GNSS 时间校验 | 切换备证书，必要时提示时间同步故障 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  连接管理器通过 AUTOSAR Com/PduR 与诊断服务交互；UDS 0x22 读取连接状态与信号质量，0x2E 写入 APN/证书配置，0x31 触发链路自测。车端 HSM 提供密钥存储与 AES/SHA 加速。云端接入网关校验 VIN 与客户端证书，按租户隔离 Topic。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  协议一致性测试（MQTT/TLS 抓包）；弱网模拟器注入高 latency/丢包/抖动；双 SIM 切换测试；证书过期与轮换演练；HIL 注入 AT 错误码；整车地库/隧道场景连续 24 h 连接稳定性路试。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 用蜂窝模拟器与程控衰减器模拟 RSRP 从 -70 到 -120 dBm、丢包 0~30%，验证选网与重连时序；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：地库、隧道、高速跨运营商切换场景实测，要求重连成功率 >99%、消息补传完整率 100%；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ISO/SAE 21434:2021（车云链路 TARA、密钥管理与安全日志） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  流量成本优化：为非紧急遥测设置按日配额与压缩（protobuf/CBOR），事件类数据优先；OTA 下载限定在 Wi-Fi 或闲时。连接日志应包含错误码、RSRP/SINR、PDP 与 TLS 阶段耗时，便于定位是无线侧还是协议侧问题。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 链路故障不得影响车端安全功能闭环
+- 云端下发控制类请求必须鉴权且带有效时间窗
+- 离线缓存不得无限增长，须设置容量与老化策略
+- 证书与密钥仅存于 HSM/安全元素，禁止明文导出
+- 重连需退避+抖动，避免信令风暴
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（总线与诊断仿真）
+- Keysight/R&S 蜂窝网络模拟器（弱网注入）
+- Wireshark（MQTT/TLS 抓包分析）
+- Eclipse Paho / MQTTX（协议一致性测试）
+- HSM 工具链（证书注入与密钥管理）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - cloud
-- cloud-connectivity
-- iso-26262
-- autosar
+- connectivity
+- mqtt
+- tls
+- telematics
+- iso-21434
+- 5g

@@ -1,68 +1,103 @@
 name: safety-mechanisms-001
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: safety-mechanisms
-description: Expert skill in safety mechanisms focusing on safety domain applications.
+description: 汽车安全机制设计与诊断覆盖。覆盖锁步核、ECC/奇偶校验、看门狗、E2E 保护、冗余与表决、合理性校验、安全关断路径等机制的失效检测原理、诊断覆盖率取值与 ASIL 适配。
 use_cases:
-- SAFETY system development
-- Safety Mechanisms optimization
-- Production ECU implementation
+- 按失效模式选择安全机制（随机硬件失效 vs 系统性失效）
+- 锁步核/ECC/看门狗等机制的失效检测原理与覆盖率评估
+- E2E 保护（CRC/计数器/超时）在安全通信中的应用
+- 安全关断路径（Safe Shutdown Path）与栅栏（Barrier）设计
+- 诊断覆盖率 DC 对 SPFM/LFM/PMHF 的影响分析
+- 安全机制的故障注入验证与独立性评审
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018 Part 4/5（安全机制与硬件度量）
+- AUTOSAR Classic 4.4（E2E Profile 4、Dem、FiM）
+- ISO 26262:2018 Part 6（软件安全机制）
+- IEC 61508:2010（诊断覆盖与安全完整性）
+- ISO/SAE 21434:2021（SecOC 安全通信）
+instructions: |
+  ## 1. 安全机制分类
 
-  ## Core Competencies
+  | 失效类型 | 典型机制 | 诊断覆盖 DC |
+  |---|---|---|
+  | 随机硬件失效 | 锁步核、ECC、冗余表决 | 90-99% |
+  | 系统性失效 | 独立评审、多样化设计、形式化验证 | 依赖流程 |
+  | 通信失效 | E2E（CRC/计数器/超时）、SecOC | 高（取决于算法） |
+  | 时序失效 | 看门狗、程序流监控、时间保护 | 60-95% |
+  | 电源失效 | 电压/电流监控、独立电源域 | 高 |
 
+  ## 2. 核心机制原理
 
-  Expert in safety mechanisms for automotive safety systems.
+  ### 2.1 锁步核（Lockstep）
+  - 主核与监控核执行相同指令，周期比较输出；独立时钟域与物理布局降低共因失效。
+  - 检测随机硬件失效（如位翻转、ALU 故障），DC 典型 90-99%；对系统性软件 Bug 无效（两核相同错误）。
+  - 需处理时间异步（比较窗口、延迟补偿）与共因（不同编译器/布局）。
 
+  ### 2.2 存储器保护（ECC/Parity）
+  - ECC 检测并纠正单比特错误、检测双比特错误（SECDED），DC≈99%；奇偶校验仅检测（DC≈高但无纠正）。
+  - 覆盖 SRAM/Flash/Cache，需周期性 scrub（后台读-纠-写）防止潜伏错误累积。
 
-  ## Approach
+  ### 2.3 看门狗（Watchdog）
+  - 窗口看门狗 WWD：在规定时间窗口内喂狗，检测过早/过晚执行（时序失效）。
+  - 逻辑看门狗 LWD：检查程序流是否按预期顺序执行（检查点序列）。
+  - 独立时钟源（防止共因时钟故障），超时触发安全状态。
 
+  ### 2.4 E2E 保护（AUTOSAR）
+  - E2E Profile 4：CRC + 滚动计数器 + 数据 ID + 超时，检测数据损坏、丢失、重复、伪造顺序。
+  - 与安全相关信号（车速、扭矩请求、模式指令）绑定，接收端校验失败触发降级。
+  - SecOC（ISO/SAE 21434）叠加 MAC 鉴权，防止恶意篡改。
 
-  1. Analyze requirements against automotive standards
+  ### 2.5 合理性与冗余校验
+  - 双传感器交叉校验（偏差 > 10-15% 触发降级），异源传感器（不同物理原理）降低共因。
+  - 模型合理性：基于车辆动力学模型估计期望值，与实际值比较（如轮速 vs 加速度积分）。
 
-  2. Design solution following AUTOSAR patterns
+  ### 2.6 安全关断路径（Safe Shutdown Path）
+  - 独立于主控制通道的硬件路径（如独立 MOS 切断执行器使能），主通道失效时强制进入安全状态。
+  - 栅栏（Barrier）设计：如有源栅栏需电源，无源栅栏（电阻/二极管）更可靠；需证明单点失效不穿透栅栏。
 
-  3. Implement with safety and security considerations
+  ## 3. 诊断覆盖率与硬件度量
 
-  4. Validate per ISO 26262 requirements
+  - SPFM = 1 - (单点残余故障 + 安全故障中未覆盖部分) / 总故障率；DC 越高 SPFM 越高。
+  - LFM 关注潜伏故障（多点故障中未被检测的部分），依赖在线诊断与周期自检。
+  - 示例：锁步核 DC=95%、ECC=99%、WWD=80%，组合后 SPFM 可达 99%+（满足 ASIL D）。
 
+  ## 4. 机制选择原则
 
-  ## Deliverables
+  - ASIL D：需高 DC 机制 + 独立性 + 相关失效分析；通常需要冗余与独立关断路径。
+  - ASIL B/C：中等 DC 机制，权衡成本。
+  - 机制须与失效模式匹配（如通信失效靠 E2E，非锁步）；避免"机制堆砌"但无针对性。
 
+  ## 5. 验证
 
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 故障注入（毛刺/位翻转/信号篡改）验证机制检测能力与反应时间（FTTI）。
+  - 独立性评审：确认机制与被监控通道无共因（电源/时钟/软件）。
+  - FMEDA 中每个机制须有 DC 取值依据（故障注入数据/行业数据/分析）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全机制须与被检失效模式匹配，避免无针对性的机制堆砌
+- ASIL D 机制须独立于被监控通道并通过 DFA 论证无共因
+- 诊断覆盖率 DC 须有故障注入或可信数据支撑
+- 安全关断路径须为单点失效安全的硬件路径
+- E2E/SecOC 保护须覆盖所有安全相关信号
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- dSPACE/NI HIL（故障注入与 FTTI 验证）
+- Polyspace/LDRA（静态分析与机制实现审查）
+- Vector CANoe（E2E/SecOC 通信测试）
+- FMEDA 工具（DC 与硬件度量计算）
+- FPGA/硬件故障注入平台（锁步/ECC 验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- safety-mechanisms
-- iso-26262
-- autosar
+- safety-mechanism
+- lockstep
+- ecc
+- watchdog
+- e2e
+- diagnostic-coverage

@@ -1,68 +1,100 @@
 name: fmea-003
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: fmea
-description: Expert skill in fmea focusing on safety domain applications.
+description: 失效模式与影响分析方法（FMEA/FMEDA）。覆盖 AIAG-VDA 七步法、DFMEA/PFMEA 结构-功能-失效分析、风险优先级（S/O/D 与行动优先级 AP）、以及面向 ISO 26262 的 FMEDA 硬件度量计算。
 use_cases:
-- SAFETY system development
-- Fmea optimization
-- Production ECU implementation
+- DFMEA 结构分析与功能网建立（系统/子系统/零件）
+- PFMEA 过程失效模式与工艺参数控制分析
+- 风险矩阵 RPN 与 AIAG-VDA 行动优先级 AP 评定
+- FMEDA 计算单点故障度量 SPFM/潜伏故障度量 LFM/PMHF
+- 失效模式与功能安全需求的双向追溯
+- FMEA 优化闭环与设计验证计划联动
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- AIAG-VDA FMEA Handbook:2019（七步法）
+- ISO 26262:2018 Part 5（FMEDA 与硬件架构度量）
+- IEC 60812:2018（FMEA 分析程序）
+- SAE J1739（潜在失效模式与影响分析）
+- ISO 26262:2018 Part 9（相关失效分析）
+instructions: |
+  ## 1. AIAG-VDA 七步法
 
-  ## Core Competencies
+  1. 规划与准备（5T：Intent/Timing/Team/Task/Tool）
+  2. 结构分析（系统→子系统→零件，或过程流程图）
+  3. 功能分析（功能网：要求→功能→特性）
+  4. 失效分析（失效网：失效影响 FE→失效模式 FM→失效原因 FC）
+  5. 风险分析（严重度 S/频度 O/探测度 D，行动优先级 AP）
+  6. 优化（预防/探测控制措施，责任人与目标完成日期）
+  7. 结果文件化（报告与经验教训）
 
+  ## 2. 风险评定
 
-  Expert in fmea for automotive safety systems.
+  | 维度 | 含义 | 评分范围 |
+  |---|---|---|
+  | S 严重度 | 失效对客户/法规的影响 | 1-10（9-10 涉及安全/法规） |
+  | O 频度 | 失效原因发生可能性 | 1-10（基于历史数据与可靠性） |
+  | D 探测度 | 量产前/过程中探测能力 | 1-10（越高越难探测） |
+  | RPN | S×O×D | 1-1000（AIAG-VDA 已弱化） |
+  | AP | 行动优先级 H/M/L | 由 S/O/D 组合查表 |
 
+  AIAG-VDA 用 AP 表替代单一 RPN，避免高 S 低 O/D 的风险被低估（安全相关失效即使 RPN 不高也须优先处理）。
 
-  ## Approach
+  ## 3. FMEDA（面向功能安全）
 
+  FMEDA 在 FMEA 基础上增加故障率（FIT）与诊断覆盖率（DC），计算 ISO 26262 硬件架构度量：
 
-  1. Analyze requirements against automotive standards
+  | 度量 | 定义 | ASIL 目标 |
+  |---|---|---|
+  | SPFM | 单点故障度量，1-Σ单点残余/总故障率 | D≥99%, C≥97%, B≥90% |
+  | LFM | 潜伏故障度量 | D≥90%, C≥80%, B≥60% |
+  | PMHF | 随机硬件失效概率目标 | D<10 FIT, C<100 FIT, B<100 FIT |
 
-  2. Design solution following AUTOSAR patterns
+  ### 计算要点
+  - 每个失效模式分类：安全故障 / 单点故障 / 残余故障 / 潜伏故障 / 多点故障。
+  - 诊断覆盖率 DC：安全机制检测到的故障比例（如锁步核 DC≈90-99%，看门狗≈60-90%，ECC≈99%）。
+  - 失效模式分布：如"输出卡滞"占 20%，"开路"占 30% 等，基于行业数据库（如 IEC 61709、SN 29500）。
 
-  3. Implement with safety and security considerations
+  ## 4. 失效模式示例（传感器）
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 S | 原因 O | 控制 D | AP |
+  |---|---|---|---|---|
+  | 输出开路 | 8 | 3 | 4 | H |
+  | 零漂超限 | 7 | 4 | 5 | H |
+  | 信号饱和 | 7 | 2 | 3 | M |
+  | 响应延迟 | 6 | 3 | 6 | M |
 
+  ## 5. 优化与验证
 
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 预防控制：设计评审、DFM/DFT、元器件降额、冗余设计。
+  - 探测控制：DV/PV 试验、边界值测试、故障注入、在线诊断。
+  - 优化闭环：高 AP 项必须制定措施并验证有效性，更新 S/O/D 重新评定。
+  - FMEDA 报告须由独立功能安全工程师评审，与 FTA、FTA 定量结果交叉验证。
+  - 工具：专用 FMEA 软件（如 I-Plus/APIS/iDFMEA）保证结构-功能-失效网一致性与追溯。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全相关失效（S≥9）无论 RPN 高低均须制定优化措施
+- FMEDA 失效模式分布须基于可信数据来源，不得随意假设
+- SPFM/LFM/PMHF 须满足目标 ASIL 的度量子条要求
+- 诊断覆盖率取值须有安全机制有效性证据支撑
+- FMEA 须与 FTA、需求、DVP&R 保持双向追溯
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- AIAG-VDA FMEA 软件（I-Plus/APIS/iDFMEA）
+- FMEDA 工具（计算 SPFM/LFM/PMHF）
+- Reliability Workbench（可靠性与 FTA/FMEDA）
+- MATLAB/Simulink（故障建模）
+- 需求管理工具（DOORS/Polarion，追溯）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
 - fmea
-- iso-26262
-- autosar
+- fmeda
+- aiag-vda
+- risk-analysis
+- spfm
+- functional-safety

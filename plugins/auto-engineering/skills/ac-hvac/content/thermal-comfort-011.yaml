@@ -1,68 +1,84 @@
 name: thermal-comfort-011
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: thermal-comfort
-description: Expert skill in thermal comfort focusing on hvac domain applications.
+description: 乘员热舒适技术。覆盖人体热舒适模型（PMV/PPD）、温度/湿度/风速/辐射综合评估、座椅加热通风与方向盘加热、以及基于主观评价的热舒适标定与优化。
 use_cases:
-- HVAC system development
-- Thermal Comfort optimization
-- Production ECU implementation
+- 热舒适指标（PMV/PPD、操作温度）与车内评估方法
+- 温度/湿度/风速/辐射（日照）多因素综合控制
+- 座椅加热/通风与方向盘加热控制策略
+- 局部舒适（脚部/面部/背部）与整体舒适协调
+- 主观评价（热舒适投票）与客观数据关联标定
+- 舒适性与能耗（EV 续航）的平衡优化
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 7730（中等热环境 PMV/PPD 测定）
+- ASHRAE 55（人类occupants热环境条件）
+- ISO 16329 / SAE J1263（车内热环境测量）
+- ISO 15005（车辆人机工程）
+- ISO 16750（电气环境）
+- ISO 14229 UDS（诊断服务）
+instructions: |
+  ## 1. 热舒适基础
 
-  ## Core Competencies
+  - PMV（预测平均投票）/PPD（预测不满意百分比）：综合气温、辐射温度、风速、湿度、活动量、服装热阻的指标（ISO 7730/ASHRAE 55），PMV∈[-3,+3]，0 为中性。
+  - 车内应用：因空间小、日照强、瞬态变化快，需简化/修正模型（考虑局部风速与辐射不对称）。
+  - 操作温度（Operative Temp）：气温与辐射温度的综合，更贴近人体感受。
 
+  ## 2. 多因素控制
 
-  Expert in thermal comfort for automotive hvac systems.
+  | 因素 | 舒适范围（参考） | 控制手段 |
+  |---|---|---|
+  | 气温 | 22-26 °C（夏季）/20-24 °C（冬季） | 空调/采暖 |
+  | 风速 | 0.1-0.3 m/s（避免直吹） | 风量/风向 |
+  | 湿度 | 40-60% RH | 除湿/加湿 |
+  | 辐射 | 减少日照不对称 | 遮阳/分区补偿 |
+  | 局部 | 脚暖头凉（温差 < 3 °C） | 分层送风 |
 
+  - 控制策略不仅追求温度数值，还考虑风速（避免直吹不适）、湿度（除湿提升舒适）、日照（辐射不对称补偿）。
 
-  ## Approach
+  ## 3. 舒适配置
 
+  - 座椅加热：坐垫/靠背多级（低/中/高），温控防烫伤（表面 < 40-45 °C），定时关闭。
+  - 座椅通风：吸风式，降低背部/臀部温度与湿度（炎热天气舒适）。
+  - 方向盘加热：低温时加热方向盘（握持舒适），温控。
+  - 这些局部舒适与整体空调协同，可在较低舱温下仍保持舒适（节能）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 主观评价与标定
 
-  2. Design solution following AUTOSAR patterns
+  - 热舒适投票（受试者 7 点量表，冷-热）+ 客观数据（温度/风速/湿度）关联，标定控制参数与目标。
+  - 典型流程：环境舱设定工况 → 受试者评价 → 调整送风温度/风速/分区 → 迭代优化。
+  - 不同气候区/用户群体偏好差异（Variant/自适应学习）。
 
-  3. Implement with safety and security considerations
+  ## 5. 能耗与优化
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 舒适与能耗平衡：EV 上过度制冷/制热影响续航，可通过局部舒适（座椅加热/通风）替代整体舱温调节，降低能耗（如冬季用座椅加热 + 稍低舱温）。
+  - 预测控制：结合导航/预判（如即将进入隧道）提前调节，平顺且节能。
+  - 验证：主观评价 + 客观数据（ISO 16329）、能耗评估、诊断与 EMC（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 热舒适须综合温度/风速/湿度/辐射（PMV/PPD，ISO 7730）
+- 气流须避免直吹，实现脚暖头凉（温差 < 3 °C）
+- 座椅/方向盘加热须温控防烫伤并定时关闭
+- 须通过主观投票与客观数据关联标定
+- 须平衡舒适与能耗（EV 续航），善用局部舒适
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 环境舱与热舒适投票平台（受试者试验）
+- 热电偶/风速/湿度数据采集（ISO 16329）
+- PMV/PPD 计算与仿真工具
+- MATLAB/Simulink（舒适控制与优化）
+- Vector CANoe（座椅/方向盘加热诊断）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
 - thermal-comfort
-- iso-26262
-- autosar
+- pmv
+- seat-heater
+- ventilated-seat
+- subjective-evaluation
+- energy

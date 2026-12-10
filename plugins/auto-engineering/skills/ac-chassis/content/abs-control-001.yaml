@@ -1,68 +1,113 @@
 name: abs-control-001
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: abs-control
-description: Expert skill in abs control focusing on chassis domain applications.
+description: ABS 防抱死制动控制系统架构与滑移率控制。覆盖轮速传感器信号调理、参考滑移率与路面识别、增压/保压/减压三相压力调制、液压控制单元（HCU）电磁阀与回流泵驱动、ASIL-D 功能安全监控，以及高附/低附/对开路面制动距离与方向稳定性验证。
 use_cases:
-- CHASSIS system development
-- Abs Control optimization
-- Production ECU implementation
+- 轮速传感器（霍尔/磁阻式）信号采集、齿圈故障诊断与轮速计算精度标定
+- 参考滑移率目标设定（峰值附着 λ≈10-20%）与 μ-λ 曲线路面识别算法开发
+- 增压/保压/减压三相循环控制与电磁阀开关频率（典型 8-15 Hz）调校
+- 高附、低附、对开路面（μ-split）与冰雪路面的制动距离及方向稳定性验证
+- ABS 与 EBD/TCS/ESC 的协同干预及制动踏板脉动（Pedal Pulsation）抑制
+- ASIL-D 安全机制设计：轮速合理性诊断、阀/泵故障检测、安全退出与故障灯
+- HIL 故障注入（轮速信号丢失、阀卡滞、泵过流）与 FTTI 验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（M1/N1 类车辆制动装置型式认证，含 ABS 强制要求）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法）
+- ISO 26262:2018（ABS 功能安全，ASIL-D，FTTI 典型 20-40 ms）
+- ISO 21448:2022（SOTIF，传感器退化导致非预期压力调制）
+- ISO 14229-1:2020（UDS 诊断服务，ABS 故障码读取与清除）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/DTC、FiM 降级）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  ABS 由轮速传感器、电子控制单元（ECU）与液压控制单元（HCU）三部分组成。每个车轮配置一个轮速传感器（霍尔或有源磁阻 AMR），信号经整形后送入 ECU；HCU 内含每轮 2 个电磁阀（常开进液阀 NO、常闭出液阀 NC）、回流泵、蓄能器与阻尼腔。
 
+  | 部件 | 典型实现 | 关键指标 |
+  |---|---|---|
+  | 轮速传感器 | 有源霍尔/AMR，48-96 齿齿圈 | 测速精度 ±1%，最低识别车速 0.5-1 km/h |
+  | ECU | 双核锁步 MCU（如 Aurix TC3xx） | 主频 80-300 MHz，lockstep 比较周期 < 1 ms |
+  | 进液阀（NO） | 二位二通电磁阀 | 开启电流 0.8-1.5 A，响应 < 3 ms |
+  | 出液阀（NC） | 二位二通电磁阀 | 开启电流 0.8-1.5 A，响应 < 3 ms |
+  | 回流泵 | 柱塞泵（2-4 活塞） | 排量 1-3 cm³/rev，建压梯度 100-300 MPa/s |
 
-  Expert in abs control for automotive chassis systems.
+  ## 2. 工作原理：滑移率与路面识别
 
+  滑移率 λ = (v_veh − ω·R) / v_veh。制动时 λ 由 0 上升，附着系数 μ 在 λ=10-20%（峰值附着）处达到最大，超过后进入不稳定区（μ 下降）。ABS 目标是把 λ 维持在峰值附近。
 
-  ## Approach
+  - 车速估计：取四轮中未抱死车轮的最大轮速，结合纵向加速度积分与斜率限幅；参考车速误差需 < 3%。
+  - 路面识别：依据第一轮减压后的轮加速度回升斜率、参考滑移率与制动压力，区分高附（μ≈0.8-1.0）、低附（μ≈0.15-0.3）、对开路面（两侧 μ 差异 > 0.3）。
+  - 轮加速度门限法：以 −a（轮减速度）与 +a（轮加速度）双门限判断抱死趋势，门限随车速与路面自适应（典型 −15 至 −40 m/s²）。
 
+  ## 3. 压力调制三相控制
 
-  1. Analyze requirements against automotive standards
+  1. 增压阶段：进液阀开、出液阀关，主缸压力传至轮缸；接近抱死时切换。
+  2. 保压阶段：进液阀关、出液阀关，轮缸压力保持，观察轮速回升。
+  3. 减压阶段：进液阀关、出液阀开，轮缸油液经蓄能器与回流泵回主缸；轮速恢复后重新增压。
 
-  2. Design solution following AUTOSAR patterns
+  三相循环频率典型 8-15 Hz（高附偏高、低附偏低）；低附路面为防滑移过度，常采用阶梯增压（每次增压步幅 0.5-2 MPa）。
 
-  3. Implement with safety and security considerations
+  ## 4. 关键参数表（设计参考区间）
 
-  4. Validate per ISO 26262 requirements
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 目标滑移率 λ | 10-20% | 高附偏 10-15%，低附偏 15-20% |
+  | 轮速采样周期 | 1-2 ms | 高频车轮需 ≤ 1 ms |
+  | 压力调制频率 | 8-15 Hz | 受阀响应与液压延迟限制 |
+  | 阀响应时间 | 1-3 ms | 电流上升沿 + 机械动作 |
+  | 回流泵流量 | 1-3 L/min | 决定连续减压能力 |
+  | ABS 介入车速 | 7-15 km/h | 低于此值退出，避免误动作 |
+  | FTTI | 20-40 ms | ASIL-D 安全目标 |
 
+  ## 5. 失效模式与安全机制
 
-  ## Deliverables
+  - 轮速传感器开路/短路/齿圈损伤：检测到信号丢失或轮速突变超物理限（如 > 2g 加速度）→ 该轮退出 ABS，点亮警告灯，记录 DTC，其余车轮继续工作。
+  - 电磁阀卡滞/线圈断路：通过电流监控与压力-指令一致性检查识别 → 关闭该通道并降级。
+  - 回流泵电机过流/堵转：过流保护切断，系统转入常规制动。
+  - 安全机制：双核锁步 + 窗口看门狗 + 轮速合理性监控 + 独立安全关断路径；非预期增压/释放需进入安全状态（常规液压制动）。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：HCU 压力响应测试（阶跃 0→10 MPa 上升时间 < 50 ms）、阀一致性、泵流量。
+  - HIL：注入轮速信号漂移/丢失、阀卡滞、母线欠压，验证降级路径与 FTTI（故障检测+进入安全状态 ≤ 40 ms）。
+  - 整车道路试验：高附 100-0 km/h 制动距离、低附/对开路面方向稳定性（横摆角速度峰值与航向角偏差）、冰雪路面。
+  - 标准符合性：ECE R13-H 与 GB 21670 型式认证试验、ISO 26262 故障注入与 FMEDA。
 
-  - Implementation (C/C++/Model)
+  ## 7. 系统集成与标定流程
 
-  - Test cases and results
+  ABS 与 ESC/TCS/EPB 共用 HCU 与轮速传感器，集成时需保证功能仲裁：制动防抱死优先级最高，稳定性干预次之，TCS 驱动干预在加速工况生效。典型标定流程：
+  1. 轮速传感器齿圈间隙标定（0.5-1.5 mm）与最低识别车速验证；
+  2. 参考车速与真实车速（GPS/第五轮）对比，误差控制在 ±3%；
+  3. 高附/低附/对开路面分阶段标定滑移率门限与增压步幅；
+  4. 踏板脉动主观评价（脚感抖动幅度 < 2-3 N）与噪声（泵/阀 NVH）优化。
+  装配一致性：齿圈齿数偏差、传感器气隙超差会导致轮速跳变，产线需做 EOL 轮速信号检测。
 
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全等级 ASIL-D：安全机制须独立于主控制通道，FTTI ≤ 40 ms
+- 实时性：轮速采样 1-2 ms、压力调制环 1-2 ms，硬实时调度
+- 执行器带宽受限：阀响应 1-3 ms、液压传输延迟限制调制频率 ≤ 15 Hz
+- 遵循 AUTOSAR 架构：SWC 解耦、E2E 保护、Dem/DTC 与 FiM 降级
+- 网络安全：轮速/减速度信号经 E2E 保护，防止篡改导致非预期压力调制
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（控制算法建模、滑移率仿真与代码生成）
+- Vector CANoe/CANalyzer（总线仿真、诊断与故障注入）
+- dSPACE/NI HIL（轮速/阀故障注入与实时闭合测试）
+- ETAS INCA（标定与测量，XCP 上下载）
+- Polyspace/Klocwork（静态代码分析，ASIL-D 证据）
+- AUTOSAR 工具链（SWC 配置、RTE 生成、E2E/Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
-- abs-control
+- abs
+- anti-lock-braking
+- slip-control
 - iso-26262
-- autosar
+- asil-d
+- hydraulics

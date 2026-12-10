@@ -1,68 +1,129 @@
 name: torque-converter-010
-version: 1.0.0
+version: 2.0.0
 category: transmission
 domain: automotive
 subcategory: torque-converter
-description: Expert skill in torque converter focusing on transmission domain applications.
+description: 液力变矩器与锁止控制。覆盖泵轮/涡轮/导轮流场特性、扭矩放大与容量因子（K-factor）、锁止离合器控制与滑差管理、热平衡与油液冷却、变矩器与发动机/变速器的匹配及诊断。
 use_cases:
-- TRANSMISSION system development
-- Torque Converter optimization
-- Production ECU implementation
+- 变矩器扭矩放大比与容量因子（K-factor）与发动机外特性匹配
+- 锁止离合器接合/分离控制与滑差闭环管理
+- 起步与低速工况变矩器效率优化与热平衡分析
+- 变矩器油温/压力管理与冷却回路设计
+- 锁止抖动（shudder）抑制与减振器匹配
+- 变矩器失速工况（stall）保护与热负荷评估
+- 变矩器/锁止离合器故障诊断与降级策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（锁止离合器非预期接合 ASIL-B/C）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- GB/T 19951:2019（电气/电子部件抗扰度）
+- SAE J1939-21（商用车扭矩报文）
+- ISO 21448:2022（SOTIF，非预期锁止与动力突变）
+instructions: |
+  ## 1. 结构与工作原理
 
-  ## Core Competencies
+  液力变矩器由泵轮（连接发动机）、涡轮（连接变速器输入轴）、导轮（单向离合器支撑）组成，通过 ATF 油液传递扭矩：
 
+  | 参数 | 定义 | 典型范围 |
+  |---|---|---|
+  | 扭矩比 TR | 涡轮扭矩/泵轮扭矩 | 失速点 1.8-2.5，耦合点 ≈ 1.0 |
+  | 速度比 SR | 涡轮转速/泵轮转速 | 0（失速）-0.9+ |
+  | 容量因子 K | n_pump / √(T_pump) | 由叶片设计决定 |
+  | 失速转速 | 涡轮制动时泵轮转速 | 2000-3500 rpm |
+  | 变矩器效率 | 输出功率/输入功率 | 峰值 85-92%，耦合区接近 100% |
 
-  Expert in torque converter for automotive transmission systems.
+  - 导轮在低速时改变油流方向实现扭矩放大；速度比超过耦合点（典型 0.85-0.9）后单向离合器释放，进入液力耦合状态。
+  - K-factor 决定发动机与变矩器的匹配：泵轮扭矩 T_pump = (n_pump / K)²。
 
+  ## 2. 锁止离合器控制
 
-  ## Approach
+  - 锁止目的：消除滑差损失（典型 3-10% 效率损失），降低油耗与油温；高速稳态锁止。
+  - 锁止条件：车速 > 典型 40-60 km/h、油门稳定、挡位足够高、油温正常、无换挡进行。
+  - 控制过程：预充油 → 滑差控制（目标滑差 20-50 rpm，避免抖动）→ 完全锁止。
+  - 解锁条件：换挡、急加速/减速、低速、油温过高、发动机转速低于泵轮最低转速（防熄火）。
+  - 滑差闭环：通过泵轮/涡轮转速差反馈调节锁止离合器压力（PWM 电磁阀），抑制 shudder（抖动）。
 
+  ## 3. 热管理
 
-  1. Analyze requirements against automotive standards
+  - 变矩器损失功率 P_loss = T_pump·ω_pump·(1-η)，失速/低速大负荷时可达数 kW 至数十 kW，转化为油液热量。
+  - ATF 油温上限典型 120-140 ℃，超限需加强冷却（油冷器）或限制锁止解除/发动机扭矩。
+  - 热平衡模型：基于滑差功率与散热能力估算油温，用于策略与保护。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 与发动机/变速器协同
 
-  3. Implement with safety and security considerations
+  - 起步：变矩器提供扭矩放大（TR 1.8-2.5），发动机转速由变矩器负载决定；锁止后发动机转速与车速刚性关联。
+  - 换挡：换挡期间解锁变矩器可吸收扭振、改善平顺性；锁止状态下换挡需先解锁。
+  - 发动机扭矩请求：锁止离合器状态影响发动机工作点，TCU 与 ECU 通过 CAN 协同（E2E 保护）。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效与安全
 
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 锁止离合器卡滞 | 滑差异常/无法解锁 | 禁止锁止 + 限扭，防止熄火 |
+  | 锁止离合器打滑 | 锁止后滑差过大 | 增加压力或退锁 |
+  | 油温过高 | > 120-140 ℃ | 强制锁止/加强冷却/限扭 |
+  | 油压异常 | 压力反馈偏差 | 降级锁止控制 |
+  | 转速传感器故障 | 信号丢失 | 固定解锁跛行 |
 
-  ## Deliverables
+  - ISO 26262：锁止离合器非预期接合导致熄火/动力突变 ASIL-B/C，FTTI 典型 200-500 ms。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：变矩器特性（TR/K-factor/效率曲线）、失速试验、锁止离合器接合/滑差特性、热平衡测试。
+  - HIL：锁止卡滞/打滑、油温过高、传感器故障注入，验证降级与安全状态。
+  - 整车：起步响应、锁止时机与抖动、油耗、拖挂与高温工况。
+  - 标定：锁止车速/油门 MAP、滑差控制参数、预热/冷却策略。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 失速扭矩比 | 1.8-2.5 | 起步放大 |
+  | 耦合点速度比 | 0.85-0.9 | 导轮释放 |
+  | 峰值效率 | 85-92% | 变矩工况 |
+  | 锁止车速 | 40-60 km/h | 标定值 |
+  | 锁止目标滑差 | 20-50 rpm | 滑差控制 |
+  | ATF 油温上限 | 120-140 ℃ | 热保护 |
+  | 失速转速 | 2000-3500 rpm | 与发动机匹配 |
+  | FTTI | 200-500 ms | ASIL-B/C |
+  ## 8. 实现与集成要点
+  - 锁止状态机：解锁→预充→滑差控制→完全锁止，状态切换条件包含车速、油门变化率、挡位、油温与换挡状态。
+  - 滑差闭环：泵轮/涡轮转速差反馈调节锁止电磁阀占空比，目标滑差典型 20-50 rpm，控制周期 10-20 ms。
+  - 抖动抑制：监测转速与扭矩的高频振荡，检测到 shudder 时降低锁止压力或增加减振器阻尼。
+  - 匹配计算：K-factor 与发动机外特性联合仿真得到失速转速与起步扭矩，失速转速过高/过低均需调整选型。
+  - 热模型：按滑差功率与 ATF 散热能力估算油温，油温超限强制锁止或限扭并加强冷却。
+  - 换挡协同：换挡前解锁变矩器，换挡完成后按条件重新锁止，避免锁止状态下换挡冲击。
+  - 诊断：锁止卡滞/打滑、压力异常、转速传感器故障均记录 DTC，严重时固定解锁跛行。
+  - 验收项：锁止时机、滑差精度、油温、起步响应、失速试验与 FTTI。
+  - 标定数据交付：锁止车速/油门 MAP、滑差控制参数、解锁条件与油温保护阈值需按动力总成配置分版本管理。
+  - 诊断数据交付：锁止卡滞/打滑、压力异常、转速传感器故障的 DTC 与固定解锁跛行策略需形成矩阵。
+  - 台架与整车数据：变矩器特性曲线、锁止响应与抖动、油温、失速试验与油耗结果需归档。
+  - 项目评审点：匹配合理性、锁止平顺性、热平衡与 FTTI 四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 锁止离合器非预期接合/无法解锁须在 FTTI 内进入安全状态
+- 锁止滑差须闭环控制，避免抖动（shudder）与磨损
+- 变矩器油温须受控，超限需限扭与冷却强化
+- 锁止状态切换须与换挡/发动机协同，避免动力中断
+- 转速/压力信号需 E2E 保护并有故障降级
+- K-factor 与发动机匹配须覆盖全转速/负荷范围
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（变矩器特性与锁止控制建模）
+- 变矩器试验台（TR/K-factor/效率/热平衡测试）
+- dSPACE/NI HIL（锁止故障注入与安全验证）
+- Vector CANoe/CANalyzer（TCU-ECU 通信与诊断）
+- ETAS INCA（锁止 MAP 与滑差标定）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - transmission
 - torque-converter
+- lock-up-clutch
+- k-factor
+- hydrodynamic
 - iso-26262
-- autosar
+- thermal-management

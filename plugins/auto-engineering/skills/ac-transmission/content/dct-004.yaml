@@ -1,68 +1,125 @@
 name: dct-004
-version: 1.0.0
+version: 2.0.0
 category: transmission
 domain: automotive
 subcategory: dct
-description: Expert skill in dct focusing on transmission domain applications.
+description: 双离合变速器（DCT）系统与换挡控制。覆盖湿式/干式双离合器、预选挡与换挡执行机构、扭矩相位与惯量相位控制、离合器热管理、起步与蠕行及 DCT 故障诊断。
 use_cases:
-- TRANSMISSION system development
-- Dct optimization
-- Production ECU implementation
+- 湿式/干式双离合器构型选型与扭矩容量匹配
+- 预选挡控制与换挡执行机构（拨叉/同步器）位置闭环
+- 换挡扭矩相位/惯量相位控制与轮端扭矩连续性优化
+- 起步与低速蠕行的离合器滑摩控制及过热保护
+- 离合器温度模型与自适应接合点（kiss point）学习
+- 双离合器交替换挡、降挡补油（blipping）标定
+- 离合器/执行器/传感器故障诊断与跛行策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（非预期挡位/扭矩中断 ASIL-C/D）
+- ISO 21448:2022（SOTIF，非预期换挡与扭矩突变）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- GB/T 19951:2019（电气/电子部件抗扰度）
+- SAE J1939-21（商用车扭矩报文，重型 DCT）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  | 类型 | 离合器 | 扭矩容量 | 特点 |
+  |---|---|---|---|
+  | 干式 DCT | 干式摩擦片 | 150-250 N·m | 效率高，热容量小 |
+  | 湿式 DCT | 油冷多片离合器 | 250-600 N·m | 热容量大，成本高 |
 
+  - 双离合器分别连接奇数挡/偶数挡输入轴，一个挡位传递扭矩时另一轴预选下一挡，换挡通过两离合器交接完成（扭矩相位 + 惯量相位），动力中断极短（典型 < 100 ms）。
+  - 执行机构：电动或电液驱动拨叉，同步器挂挡；离合器由液压活塞/电机驱动。
+  - 传感器：离合器位置、拨叉位置、输入/输出轴转速、油温/离合器温度（模型）。
 
-  Expert in dct for automotive transmission systems.
+  ## 2. 换挡控制
 
+  - 准备阶段：预选目标挡位（同步器完成挂挡），等待换挡条件。
+  - 扭矩相位：离挡离合器压力/位置下降，接挡离合器压力上升，两离合器扭矩之和保持轮端扭矩连续；交接时间典型 100-300 ms。
+  - 惯量相位：发动机转速从旧挡同步到新挡，通过离合器滑摩或发动机主动调速（降挡补油），同步时间典型 100-300 ms。
+  - 发动机协同：降扭请求（典型 10-30%，持续 100-300 ms）配合扭矩相位；降挡时发动机转速提升（blipping）配合惯量相位。
+  - 冲击度目标 < 5-10 m/s³；轮端扭矩波动与交接曲线是标定重点。
 
-  ## Approach
+  ## 3. 起步与蠕行
 
+  - 接合点（kiss point）自学习：识别离合器开始传递扭矩的位置，作为控制基准；需随温度/磨损自适应。
+  - 起步：离合器按"快接合→滑摩→锁止"分段，扭矩斜率 500-2000 N·m/s；滑摩功 W = ∫T_slip·ω_slip dt 受限（干式典型 < 5-15 kJ，湿式 < 10-30 kJ）。
+  - 蠕行：半联动控制目标车速 5-10 km/h；坡道辅助防止溜车（允许 < 0.1-0.3 m）。
+  - 频繁起步（拥堵路况）需离合器过热保护：干式 DCT 易过热，策略上限制半联动时间或切换滑行。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 热管理
 
-  2. Design solution following AUTOSAR patterns
+  - 离合器温度模型：基于滑摩功与散热（油冷/风冷）估算，干式摩擦片上限典型 200-300 ℃，湿式油温上限 120-140 ℃。
+  - 过热时：限制起步扭矩、延长锁止、提示驾驶员；严重时进入离合器保护模式（限扭/跛行）。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与安全
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 离合器卡滞（无法分离） | 位置/转速异常 | 限扭/跛行 |
+  | 执行器故障 | 位置跟踪超时 | 保持当前挡 |
+  | 挡位传感器故障 | 信号不合理 | 固定挡跛行 |
+  | 离合器过热 | 温度模型超限 | 限扭/保护模式 |
+  | 通信丢失 | E2E 超时 | 安全扭矩路径 |
 
+  - ISO 26262：非预期挡位或扭矩中断 ASIL-C/D，FTTI 典型 100-300 ms。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：离合器交接特性、换挡时间、滑摩功与温升、执行器寿命测试。
+  - HIL：执行器卡滞、传感器故障、通信中断注入，验证跛行与安全状态。
+  - 整车：起步平顺性、降挡补油、拥堵路况热保护、坡道与驾驶性主观评价。
+  - 标定：换挡 MAP、交接曲线、接合点与温度模型。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 干式 DCT 扭矩容量 | 150-250 N·m | 中小排量 |
+  | 湿式 DCT 扭矩容量 | 250-600 N·m | 大扭矩 |
+  | 换挡时间 | 100-300 ms | 含扭矩+惯量相位 |
+  | 动力中断 | < 50-100 ms | DCT 优势 |
+  | 扭矩相位交接 | 100-300 ms | 平滑过渡 |
+  | 滑摩功上限 | 干式 5-15 kJ / 湿式 10-30 kJ | 起步/换挡 |
+  | 离合器温度上限 | 干式 200-300 ℃ / 湿式油温 120-140 ℃ | 保护阈值 |
+  | 冲击度目标 | < 5-10 m/s³ | 驾驶性 |
+  ## 8. 实现与集成要点
+  - 预选挡管理：TCU 根据当前挡位与驾驶意图预测下一挡，提前完成同步器挂挡；预选失败时禁止换挡并重试。
+  - 扭矩相位控制：两离合器压力按互补曲线交接，总传递扭矩保持恒定；交接时间按油温自适应（典型 100-300 ms）。
+  - 惯量相位控制：通过发动机调速或离合器滑摩完成转速同步，降挡时请求发动机补油（blipping）提升转速。
+  - 接合点学习：记录离合器开始传扭的执行器位置，按温度/磨损更新；干式 DCT 需更频繁的自学习。
+  - 热模型：基于滑摩功与散热计算离合器温度，过热时限制起步扭矩、禁止连续滑摩并要求冷却。
+  - 低速保护：拥堵工况限制半联动时间，必要时切换滑行或停车时完全分离离合器。
+  - 诊断：离合器卡滞/打滑、执行器超时、挡位不合理均记录 DTC，严重故障进入固定挡跛行。
+  - 验收项：换挡时间、动力中断 < 50-100 ms、冲击度、起步平顺性、离合器温度与耐久。
+  - 标定数据交付：双离合器交接曲线、预选挡策略、接合点、温度模型与低速保护参数需按配置分版本管理。
+  - 诊断数据交付：离合器卡滞/打滑、执行器超时、挡位不合理、过热的 DTC 与跛行挡位需形成矩阵。
+  - 台架与整车数据：换挡时间、动力中断、冲击度、滑摩功/温度、拥堵工况与坡道结果需归档。
+  - 项目评审点：交接平顺性、离合器热保护、预选挡成功率与 FTTI 四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 换挡交接须保证轮端扭矩连续，冲击度满足驾驶性目标
+- 离合器滑摩功受限，过热时须主动保护
+- 接合点需自适应学习，覆盖温度/磨损/制造偏差
+- 挡位/转速/扭矩请求需 E2E 保护，故障进入跛行或安全扭矩状态
+- 低温与拥堵工况须专门标定起步与过热策略
+- 预选挡须在换挡前完成同步，避免换挡延迟
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（DCT 换挡与离合器控制模型）
+- dSPACE/NI HIL（故障注入与安全验证）
+- Vector CANoe/CANalyzer（TCU-ECU 通信与诊断）
+- ETAS INCA（换挡曲线与驾驶性标定）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - transmission
 - dct
+- dual-clutch
+- shift-control
+- clutch-thermal
 - iso-26262
-- autosar
+- driveability

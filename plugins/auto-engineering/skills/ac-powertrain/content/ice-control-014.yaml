@@ -1,68 +1,124 @@
 name: ice-control-014
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: ice-control
-description: Expert skill in ice control focusing on powertrain domain applications.
+description: 内燃机电子控制系统。覆盖基于扭矩的发动机控制架构、进气/增压/VVT/EGR 空气路径、喷油与点火协同、爆震控制、怠速与启停、OBD 及发动机功能安全机制。
 use_cases:
-- POWERTRAIN system development
-- Ice Control optimization
-- Production ECU implementation
+- 基于扭矩的发动机控制系统架构（扭矩需求→空气量→喷油/点火）设计
+- 节气门、涡轮增压、VVT 与 EGR 的空气路径解耦控制
+- 爆震传感器信号分析与点火提前角闭环控制
+- 怠速控制、空调负载补偿与自动启停集成
+- 冷起动/暖机工况的空燃比、点火与怠速提升标定
+- 发动机失火、传感器故障与 OBD 诊断策略开发
+- 发动机扭矩响应与整车驾驶性（扭矩斜率/冲击）标定
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩失控/非预期启停安全目标 ASIL-C/D）
+- GB 18352.6:2016（国六排放与 OBD 要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 数据与故障码）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 基于扭矩的控制架构
 
-  ## Core Competencies
+  现代发动机 ECU 以扭矩为统一接口：
 
+  | 层级 | 功能 | 典型周期 |
+  |---|---|---|
+  | 扭矩协调 | 解析油门、巡航、ESC、TCU 请求，扭矩仲裁 | 10-20 ms |
+  | 空气路径 | 目标扭矩 → 目标进气量 → 节气门/增压/VVT/EGR | 10-20 ms |
+  | 燃烧控制 | 进气量 → 喷油量、点火提前角 | 5-10 ms（同步） |
+  | 执行器 | 节气门、喷油器、点火线圈、VVT、EGR、增压 | 1-5 ms |
 
-  Expert in ice control for automotive powertrain systems.
+  - 目标扭矩 → 目标充气效率：T = η_v · m_air_max · LHV / (AFR · ...)，通过扭矩-充气效率 MAP 反查。
+  - 扭矩仲裁优先级：安全相关（ESC/ABS 降扭）> 驾驶性 > 经济性；各来源请求经 E2E 保护。
 
+  ## 2. 空气路径控制
 
-  ## Approach
+  - 电子节气门：目标开度由进气量需求转换，位置闭环 PID；节气门响应典型 50-150 ms。
+  - 涡轮增压：目标增压压力通过废气旁通阀/WGT 或 VGT 叶片控制，配合前馈（目标增压→WGT 开度 MAP）+ PID 反馈；超压保护打开泄压阀。
+  - VVT：进排气凸轮相位控制（典型 0-40 °CA 调节范围），低转进气提前提升扭矩，高转排气提前改善扫气；相位闭环控制精度 ±1-3 °CA。
+  - EGR：目标 EGR 率由 NOx/PM 折中 MAP 决定，EGR 阀位置闭环，与增压压力解耦控制。
 
+  ## 3. 燃烧控制
 
-  1. Analyze requirements against automotive standards
+  - 喷油：基本油量 = 进气量/AFR_target，加减速与温度修正（见 fuel-injection）。
+  - 点火：基础 MAP 查表（转速/负荷）+ 爆震修正 + 冷却液温度修正；MBT 点火提前角对应最大扭矩，实际控制在 MBT 或爆震边界（KBL）。
+  - 爆震控制：爆震传感器信号经带通滤波与积分，检测到爆震则推迟点火（典型 2-5 °CA/次），恢复时逐步提前（典型 0.5-1 °CA/周期）；自适应学习各缸爆震边界。
+  - λ 闭环：宽域氧传感器反馈，目标 λ = 1.000 ± 0.005（TWC 应用）。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 怠速与启停
 
-  3. Implement with safety and security considerations
+  - 怠速控制：目标转速典型 700-900 rpm，通过节气门旁通/电子节气门与点火提前角协同；空调压缩机、发电机负载、转向助力负载前馈补偿。
+  - 启停：停机条件（车速、SOC、温度、催化剂温度）与再启动（拖动、点火、扭矩恢复）协调；再启动扭矩冲击需补偿。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效与安全
 
+  | 故障 | 检测 | 安全状态 |
+  |---|---|---|
+  | 节气门卡滞 | 位置反馈与指令偏差 | 限扭/跛行 |
+  | 扭矩请求异常 | 监控通道比较 | 安全扭矩路径 |
+  | 爆震持续 | 爆震积分超阈值 | 推迟点火 + 限扭 |
+  | 失火 | 曲轴转速波动 | 切缸/限扭保护催化器 |
+  | 传感器故障 | plausibility | 默认值 + 限扭 |
 
-  ## Deliverables
+  - ISO 26262：扭矩失控与不期望启停为安全目标，ASIL-C/D，FTTI 典型 20-100 ms。
+  - OBD：失火、λ 超限、传感器响应异常记录 DTC 并点亮 MIL。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：扭矩/功率外特性、充气效率 MAP、爆震边界、排放与燃油消耗测试。
+  - HIL：传感器断线/短路、执行器卡滞、扭矩请求异常注入，验证限扭与安全路径。
+  - 整车：驾驶性（起步/加速/减速）、冷起动、高原/高温标定、OBD 与排放验证。
+  - 标定工具：INCA/CANape 在线标定 MAP 与曲线。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 扭矩控制周期 | 10-20 ms | 扭矩协调层 |
+  | 喷油/点火同步周期 | 5-10 ms | 曲轴角度同步 |
+  | 节气门响应 | 50-150 ms | 位置闭环 |
+  | VVT 调节范围 | 0-40 °CA | 进/排气相位 |
+  | VVT 控制精度 | ±1-3 °CA | 稳态 |
+  | 爆震退角步长 | 2-5 °CA/次 | 快速抑制 |
+  | 怠速转速 | 700-900 rpm | 视排量/负载 |
+  | λ 控制精度 | ±0.005 | 稳态 |
+  ## 8. 实现与集成要点
+  - 扭矩仲裁：driver/巡航/ESC/TCU/启停请求按优先级合并，输出经斜率限制与上下限裁剪，所有外部请求带 E2E 计数器。
+  - 扭矩-充气效率转换：反查 MAP 得到目标相对充气量，再换算节气门开度/增压压力/VVT 相位，执行器间做解耦。
+  - 同步喷油点火：喷油与点火事件在曲轴角度中断中触发，喷射时刻按转速提前计算，避免角度抖动造成的扭矩波动。
+  - 瞬态空燃比：进入加减速时先由油膜模型前馈，λ 传感器反馈做慢修正（典型时间常数 100-500 ms），避免超调。
+  - 爆震自适应：按转速-负荷单元学习 KB 边界，学习值需冷却液温度/进气温度补偿，长期存储并限制变化速率。
+  - 启停集成：停机前确认催化剂温度与空调负荷，再启动时由起动机/电机拖动，恢复扭矩时按斜率限制避免冲击。
+  - 诊断策略：传感器 plausibility 与模型残差并行运行，故障后进入限扭与默认控制参数，记录 DTC 与冻结帧。
+  - 验收项：外特性、扭矩精度（±3-5%）、瞬态响应、排放与 OBD、冷起动、高原高温、FTTI。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 扭矩控制架构须统一仲裁各来源请求，安全请求优先
+- 扭矩失控须在 FTTI 内进入安全扭矩路径，监控通道独立于主控制
+- 排放与 OBD 须满足国六要求，全寿命阈值鲁棒
+- 爆震控制须兼顾发动机保护与点火效率
+- 空气路径各执行器需解耦，避免增压/EGR/VVT 相互耦合振荡
+- 标定数据须覆盖全温域/海拔/燃油品质边界
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ETAS INCA / AVL CONCERTO（发动机标定）
+- dSPACE/NI HIL（故障注入与安全验证）
+- MATLAB/Simulink（发动机模型与控制算法建模）
+- Vector CANoe/CANalyzer（整车通信与诊断测试）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - ice-control
+- torque-based-control
+- air-path
+- knock-control
 - iso-26262
-- autosar
+- obd

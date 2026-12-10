@@ -1,68 +1,84 @@
 name: communication-lighting-003
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: communication-lighting
-description: Expert skill in communication lighting focusing on lighting domain applications.
+description: 通信照明与信号灯技术。覆盖车外灯光与环境的交互通信（如地面投影/灯语）、转向/制动/危险报警灯的信号功能、以及 V2X 时代灯光与数字信号的协同（如 GLOSA 提示）。
 use_cases:
-- LIGHTING system development
-- Communication Lighting optimization
-- Production ECU implementation
+- 外部信号灯（转向/制动/危险报警/位置灯）功能与法规
+- 灯光投影/灯语（地面符号/文字）与行人沟通
+- 灯光与 ADAS/V2X 提示协同（如 AEB 制动警示）
+- 信号灯响应时间与可靠性（失效提示）设计
+- 行人沟通（让行/通行意图）灯光信号的人因验证
+- 信号灯 ECE R48/FMVSS 108 合规与测试
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R48（照明与光信号装置安装）
+- FMVSS 108（照明法规）
+- ISO 26262:2018（制动/转向灯安全相关功能）
+- SAE J2735 / ETSI 102 637（V2X 消息协同）
+- ISO 15005（人机工程）
+- ISO/SAE 21434:2021（通信安全）
+instructions: |
+  ## 1. 信号灯功能
 
-  ## Core Competencies
+  车外通信照明核心是向其他道路使用者传递意图：转向（变道/转弯）、制动（减速）、危险报警（临时停车）、位置（示宽）。
 
+  | 信号 | 典型响应 | 法规 |
+  |---|---|---|
+  | 制动灯 | < 0.3 s 点亮 | ECE R48/FMVSS 108 |
+  | 转向灯 | 闪烁 1-2 Hz | 闪烁频率法规 |
+  | 危险报警 | 全转向灯同步闪 | 独立于点火 |
+  | 高位制动灯 | 中央高位 | 增强可见性 |
 
-  Expert in communication lighting for automotive lighting systems.
+  ## 2. 灯光通信（灯语/投影）
 
+  - 地面投影：在车前/侧地面投射符号（如人行横道线、箭头、文字"STOP"），向行人/骑行者传达车辆意图（如自动驾驶车辆让行）。
+  - 灯语：通过前照灯闪烁次数/频率表达意图（如闪 3 次表示让行），需行业约定与人因验证。
+  - 动态转向灯：流水式转向灯更醒目，提升变道意图传达（法规逐步接受）。
 
-  ## Approach
+  ## 3. 与 ADAS/V2X 协同
 
+  - AEB/紧急制动时，制动灯快速点亮甚至闪烁（紧急制动警示 EBD），提醒后车；可叠加 V2V EBW 消息（见 v2v-communication）。
+  - GLOSA/路口通行意图可通过灯光（如绿灯建议速度提示）与 V2I 消息协同（概念阶段）。
+  - 灯光信号与数字信号互为补充（灯光直观看得见，V2X 可穿透遮挡）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与可靠性
 
-  2. Design solution following AUTOSAR patterns
+  - 制动灯/转向灯为安全相关（ASIL B/C）：双灯冗余 + 诊断（开路/短路），单灯故障保留另一侧并报警。
+  - 制动灯信号来自双通道制动踏板开关，经 E2E 传输；失效默认点亮（fail-safe）。
+  - 灯光通信须符合法规，避免误导（如非授权灯语/投影）；投影不得眩目或分散注意力。
+  - 人因验证：灯光信号须被其他道路使用者正确理解（ISO 15005）。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 法规测试：配光/闪烁频率/响应时间（ECE R48/FMVSS 108）。
+  - 故障注入：灯泡失效、信号丢失验证诊断与安全状态（HIL）。
+  - 人因试验：灯语/投影的可理解性与反应时间（受试者试验）。
+  - 协同测试：AEB 时制动灯警示与 V2V 消息时序一致性。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 制动灯/转向灯须双灯冗余与诊断，单点故障不影响信号
+- 制动灯响应 < 0.3 s、转向灯闪烁频率须符合法规
+- 灯光通信（灯语/投影）须人因验证可理解且不误导
+- 须符合 ECE R48/FMVSS 108 并避免眩目/分心
+- 紧急制动警示须与 V2V EBW 消息协同一致
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 配光测试系统（暗室/光度计）
+- Vector CANoe（信号灯通信与诊断）
+- dSPACE/NI HIL（灯光逻辑与故障注入）
+- 人因试验平台（受试者理解度测试）
+- 高速摄像（响应时间测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - communication-lighting
-- iso-26262
-- autosar
+- signal-lamp
+- brake-light
+- projection
+- v2x
+- human-factors

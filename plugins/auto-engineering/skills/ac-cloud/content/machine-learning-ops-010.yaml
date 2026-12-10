@@ -1,68 +1,204 @@
 name: machine-learning-ops-010
-version: 1.0.0
+version: 2.0.0
 category: cloud
 domain: automotive
 subcategory: machine-learning-ops
-description: Expert skill in machine learning ops focusing on cloud domain applications.
+description: 汽车机器学习模型的全生命周期工程（MLOps）。覆盖数据版本管理、特征平台、训练流水线、模型评估与签名、车端部署与 OTA、在线监控与数据/概念漂移检测及回滚机制。
 use_cases:
-- CLOUD system development
-- Machine Learning Ops optimization
-- Production ECU implementation
+- 构建可复现的训练流水线并记录数据/代码/参数版本
+- 基于 Feature Store 保证训练与推理特征一致性
+- 模型经过精度、鲁棒性与安全评估后签名发布
+- 通过 OTA 将量化模型部署到车端 NPU
+- 监控在线推理分布漂移并触发再训练
+- A/B 对比新旧模型在车队上的实际表现
+- 模型异常时一键回滚到上一已验证版本
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in machine learning ops for automotive cloud systems.
+- ISO/SAE 21434:2021（模型与数据链路安全、模型签名与防篡改）
+- ISO 26262:2018（ML 参与安全相关功能时的确认与变更管理）
+- ISO/PAS 8800:2024（道路车辆安全与人工智能）
+- UNECE R156:2020（软件/模型更新管理与可追溯）
+- ASPICE 4.0（机器学习过程的追溯与验证）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  MLOps 平台包含数据版本库（DVC/LakeFS）、特征平台（Feast）、训练编排（Kubeflow/Airflow）、模型注册中心（MLflow）、评估与签名服务、车端部署网关与在线监控服务。模型包含权重、配置、哈希与 SBOM。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：版本化数据 → 特征抽取 → 训练/调优 → 评估门禁 → 模型签名 → OTA 分发 → 车端 NPU 推理 → 监控埋点回传 → 漂移检测 → 再训练。
 
 
-  ## Deliverables
+  系统通过 云端 gRPC/REST 与对象存储；车端 OTA over HTTPS + 车内以太网分发 与整车控制器交互，供电与接地按 云端 GPU 集群供电与散热；车端 NPU 由域控 9~16 V 供电 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：模型注册中心是唯一发布入口，未通过评估门禁与签名的模型禁止进入分发链路；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  每次训练生成不可变制品：数据集哈希、代码 commit、超参与环境镜像。评估门禁包含精度、场景覆盖、对抗鲁棒性与推理时延；通过后用 HSM 私钥签名。车端加载前验签并校验模型哈希与目标硬件兼容性。在线监控对比输入特征分布与训练基线，PSI>0.2 或精度代理指标下降触发告警与再训练流程。
+
+
+  核心实现机制包括：DVC/LakeFS 数据版本；Feast 在线/离线特征一致性；Kubeflow 流水线；MLflow 模型注册与阶段流转（Staging→Production）；cosign/HSM 签名；NPU 量化（INT8/FP16）；影子模式（shadow mode）先观察不干预；A/B 哈希分流。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - 训练集与验证集必须按场景/地域切分，避免同一路段同时出现在两边造成虚高
+
+  - 量化后必须在目标 NPU 上复测精度，不能仅依赖 PC 端结果
+
+  - 模型参与安全相关决策时需定义 ODD 与降级策略，禁止黑盒直接控制
+
+  - 影子模式运行至少 2~4 周，确认无异常后再启用闭环
+
+  - 模型包必须带版本号与哈希，车端拒绝未签名或不兼容模型
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | 数据集版本 | 不可变 snapshot | 含哈希与来源 |
+
+  | 特征一致性 | 训练/推理同源 | Feature Store 保证 |
+
+  | 模型精度门禁 | 按任务定义（如 mAP ≥0.85） | 低于阈值阻断发布 |
+
+  | 量化方式 | INT8 / FP16 | 精度损失 <1~2% |
+
+  | 推理时延 | 10~100 ms | 目标 NPU 实测 |
+
+  | PSI 漂移阈值 | 0.1~0.2 | 超过触发告警 |
+
+  | 影子模式周期 | 2~4 周 | 按里程覆盖度 |
+
+  | OTA 模型包 | 1~100 MB | 差分包优先 |
+
+  | 回滚时间 | < 10 min | 保留上一版本 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  ML 模型若参与安全相关功能（如 AEB 感知），须按 ISO 26262 与 ISO/PAS 8800 完成危害分析、数据集充分性论证与确认措施；模型输出须有传统算法或冗余传感器作为安全兜底。模型更新不得降低已验证的安全指标。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 模型异常或漂移超限时回退到上一已验证模型或规则算法，进入保守模式并上报 DTC 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：训练/推理特征不一致导致线上精度骤降；数据漂移导致模型失效；量化损失超预期；模型包被篡改；新模型在未覆盖场景（夜间/雨雾）表现退化。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | 特征不一致 | 训练与推理代码路径不同 | 特征哈希校验 + 单一 Feature Store | 阻断发布并回退版本 |
+
+  | 概念漂移 | 场景分布变化 | PSI 监控 + 精度代理指标 | 触发再训练，临时回退保守策略 |
+
+  | 模型被篡改 | 签名校验缺失 | HSM 签名验签 + 哈希比对 | 拒绝加载并上报安全事件 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  车端通过 OTA 代理下载模型包，AUTOSAR Adaptive 执行管理负责加载与回滚；模型输入输出通过 ara::com 服务交互，安全相关信号额外做 E2E 保护。UDS 0x22 读取模型版本/哈希，0x31 触发模型自检例程，0x2E 写入部署配置。云端监控服务接收推理埋点并与基线比较。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  数据版本可复现性验证；评估门禁测试（精度/鲁棒性/时延/内存）；HIL 注入 corrupted 模型与漂移数据验证回滚；台架 NPU 温升与功耗测试；整车多场景（昼夜/雨雾/城市/高速）影子模式与 A/B 评估。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 注入错误签名、不兼容硬件模型与漂移输入，验证车端拒绝加载、自检失败与回滚路径；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：车队影子模式累计 ≥100 万公里验证，模型精度不低于基线、误触发率下降，回滚演练 <10 min；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ISO/SAE 21434:2021（模型与数据链路安全、模型签名与防篡改） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  模型卡（Model Card）须记录训练数据范围、ODD、已知局限与评估结果，作为发布审批材料。数据标注质量需抽检并计算一致性（Kappa 系数）。对安全相关模型建立“最小充分数据集”论证，说明覆盖的场景与边缘案例。模型下线同样需要流程：通知车端、停止分发、保留回滚包至少 12 个月。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 训练与推理特征必须同源，禁止临时补丁式特征计算
+- 模型上线前必须通过评估门禁与 HSM 签名
+- 量化后须在目标硬件复测精度与时延
+- 模型参与安全功能须有独立兜底机制与 ODD 定义
+- 漂移超限必须触发告警与回滚，禁止静默运行
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MLflow / Kubeflow / Airflow（训练编排与模型注册）
+- DVC / LakeFS / Feast（数据与特征版本）
+- TensorRT / ONNX Runtime（车端推理）
+- NVIDIA DGX / 华为 Ascend（训练算力）
+- Vector CANoe + dSPACE HIL（车端部署验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
-- cloud
-- machine-learning-ops
-- iso-26262
-- autosar
+- mlops
+- model-deployment
+- feature-store
+- drift-detection
+- iso-8800
+- ota

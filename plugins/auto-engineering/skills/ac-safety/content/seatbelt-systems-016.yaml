@@ -1,68 +1,92 @@
 name: seatbelt-systems-016
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: seatbelt-systems
-description: Expert skill in seatbelt systems focusing on safety domain applications.
+description: 安全带系统技术。覆盖三点式安全带、预紧器（烟火式/可逆式）、载荷限制器、卷收器与锁扣、乘员检测、以及与气囊的点爆协同控制，满足 ECE R16/FMVSS 208 的约束系统法规验证。
 use_cases:
-- SAFETY system development
-- Seatbelt Systems optimization
-- Production ECU implementation
+- 三点式安全带几何布置与织带/锁扣/卷收器选型
+- 烟火式与可逆式预紧器的触发时序与收紧量设计
+- 载荷限制器（机械/自适应）力-位移特性标定
+- 乘员检测（OCM）与安全带状态信号的 ACU 集成
+- 预紧器-气囊协同点爆策略与伤害指标优化
+- ECE R16/FMVSS 208 动态试验与假人伤害验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R16（安全带及约束系统法规）
+- FMVSS 208（乘员碰撞保护）
+- ISO 26262:2018（预紧器点爆 ASIL-D 安全路径）
+- UNECE R14（安全带固定点强度）
+- ISO 21448:2022 SOTIF（误触发防护）
+- ISO 14229 UDS（ACU 诊断）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  安全带系统由织带、卷收器（含紧急锁止 EBL）、锁扣、预紧器、载荷限制器与高度调节器组成，并与 ACU 集成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 织带 | 宽 45-50 mm，抗拉 > 13 kN | 聚酯纤维 |
+  | 卷收器 EBL | 锁止加速度 0.4-0.8 g | 车辆/织带敏感 |
+  | 烟火式预紧器 | 收紧 50-100 mm，5-10 ms | 单次使用 |
+  | 可逆式预紧器 | 收紧 30-60 mm，电机驱动 | 可重复使用（预碰撞） |
+  | 载荷限制器 | 限力 3-6 kN | 机械扭杆/自适应 |
+  | 锁扣力 | 开启力 50-100 N | 法规要求 |
 
-  Expert in seatbelt systems for automotive safety systems.
+  ## 2. 工作原理
 
+  - 碰撞时：ACU 判别碰撞严重度，先触发预紧器（5-10 ms）消除织带松弛并将乘员贴近座椅，随后气囊点爆（相隔典型 5-15 ms）。
+  - 载荷限制：乘员前冲使织带张力达到限力阈值后，载荷限制器允许织带受控放出（力-位移平台），降低胸部加速度与肋骨骨折风险，同时控制前移量避免触气囊硬点。
+  - 自适应限力：根据乘员体重/坐姿/碰撞烈度动态调整限力（如两级扭杆、电机控制），优化不同身材保护。
+  - 预碰撞可逆预紧：AEB/预判碰撞时电机预收紧织带，提前消除松弛，改善保护效果。
 
-  ## Approach
+  ## 3. 与气囊协同
 
+  - 时序：安全带状态（系/未系）影响气囊点爆阈值与时间；未系时提前且加强点爆（因乘员前移更快）。
+  - OCM：乘员分类（体重/位置）与坐姿检测用于抑制副驾气囊或调整限力，避免离位/儿童伤害。
+  - 后碰/翻滚：预紧器可独立触发（如翻滚前收紧），与帘式气囊协同。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制（ASIL-D）
 
-  2. Design solution following AUTOSAR patterns
+  - 预紧器点火回路：点火丝电阻监测、双开关串联防误触发、冗余电容供电。
+  - 安全带状态传感器：锁扣内开关双通道校验，状态用于气囊策略且需可信。
+  - OCM 冗余：压力阵列 + 坐姿传感交叉校验，抑制逻辑须防错误抑制有效保护。
+  - 失效安全：预紧器故障时仍依赖气囊与织带保护，记录 DTC 并点亮 SRS 灯。
+  - 误触发防护：非碰撞工况（急加速/颠簸）不得触发烟火式预紧器。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与验证
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 预紧器误触发 | 乘员伤害 | 双开关+safing |
+  | 载荷限制器卡滞 | 胸部伤害 | 力-位移标定 |
+  | 锁扣状态误判 | 气囊策略错误 | 双通道校验 |
+  | 卷收器失效 | 约束不足 | EBL 自检 |
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：ECE R16 动态试验（滑车试验，测量假人头部/胸部伤害与织带伸长）；FMVSS 208 整车碰撞；静态固定点强度（R14）；HIL 注入预紧器/OCM 故障验证 FTTI 与安全状态；DOE 标定限力-位移曲线优化伤害指标。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 预紧器点爆安全路径须满足 ASIL-D，防误触发（双开关+safing）
+- 载荷限制器须在限力与前移量间折中，避免乘员触硬点
+- 安全带状态与 OCM 信号须可信，抑制逻辑不得错误抑制有效保护
+- 协同点爆时序须经滑车与整车试验标定验证
+- 须满足 ECE R16/R14 与 FMVSS 208 法规限值
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- LS-DYNA（约束系统与假人伤害仿真）
+- 滑车试验台与整车碰撞设施
+- MATLAB/Simulink（协同控制算法）
+- dSPACE/NI HIL（ACU 故障注入与时序验证）
+- Vector CANoe（ACU 通信与诊断测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- seatbelt-systems
+- seatbelt
+- pretensioner
+- load-limiter
+- occupant-detection
 - iso-26262
-- autosar
+- euro-ncap

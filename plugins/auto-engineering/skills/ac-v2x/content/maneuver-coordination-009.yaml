@@ -1,68 +1,84 @@
 name: maneuver-coordination-009
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: maneuver-coordination
-description: Expert skill in maneuver coordination focusing on v2x domain applications.
+description: 协同机动（Maneuver Coordination）技术。覆盖车辆间换道/并线/交叉路口通行意图协商、MCM（Maneuver Coordination Message）交互、时空轨迹协商与冲突消解、以及协同决策安全与验证。
 use_cases:
-- V2X system development
-- Maneuver Coordination optimization
-- Production ECU implementation
+- 换道/并线/汇入的意图广播与协商（MCM）
+- 交叉路口多车通行权/顺序协同
+- 时空轨迹（Trajectory）交换与冲突检测
+- 协商状态机（请求/应答/确认/拒绝）设计
+- 协商失败/超时/不配合的降级策略
+- 协同机动 HIL 与多车外场验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ETSI TS 103 561（Maneuver Coordination Message, MCM）
+- ETSI TS 102 637（CAM/CPM V2X 消息）
+- 3GPP TS 23.285（V2X 架构）
+- ISO/SAE 21434:2021（通信安全）
+- ISO 21448 SOTIF（协同决策功能不足）
+- UNECE R155（CSMS）
+instructions: |
+  ## 1. 协同机动框架
 
-  ## Core Competencies
+  协同机动通过 MCM 交换意图与轨迹，协商通行顺序与时空槽位，减少冲突与提高通行效率。
 
+  | 阶段 | 消息 | 内容 |
+  |---|---|---|
+  | 意图 | MCM Intent | 计划机动类型/时间窗 |
+  | 轨迹 | MCM Trajectory | 预测路径点（含时间戳） |
+  | 应答 | MCM Response | 接受/拒绝/反建议 |
+  | 确认 | MCM Agreement | 最终协商结果 |
 
-  Expert in maneuver coordination for automotive v2x systems.
+  ## 2. 协商流程
 
+  - 请求车辆广播机动意图（如"3 s 后从当前车道换到左车道"）与候选轨迹（若干备选，含时空点）。
+  - 周边相关车辆评估冲突（轨迹时空重叠），回复接受/拒绝或反建议（如"延后 2 s"）。
+  - 请求车辆综合应答，选择无冲突方案，广播确认；各方按约定执行。
+  - 状态机：IDLE → INTENT → NEGOTIATING → AGREED/REJECTED → EXECUTING → DONE，带超时与重试。
 
-  ## Approach
+  ## 3. 轨迹与冲突检测
 
+  - 轨迹表示为带时间戳的路径点序列（未来 3-10 s，间隔 0.1-0.5 s），含置信区间。
+  - 冲突检测：比较两车轨迹在时间与空间上的重叠（考虑车辆尺寸与安全裕度），判定冲突等级。
+  - 时空槽位分配：交叉路口为各车分配进入/离开时间窗，避免轨迹交叉冲突。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与降级
 
-  2. Design solution following AUTOSAR patterns
+  - 消息签名鉴权（ISO/SAE 21434, R155）防伪造意图导致危险协商。
+  - 超时/不配合：协商超时或部分车辆不配合时，降级到单车决策（保守策略，如减速让行），不依赖协商结果执行危险机动。
+  - 一致性检查：执行阶段持续监测实际轨迹与约定偏差，偏差过大中止机动。
+  - SOTIF：覆盖协商功能不足（通信延迟/定位误差/复杂交互）场景。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL：注入多车协商场景（换道/汇入/路口）验证状态机与冲突消解。
+  - 外场：多车编队与交叉路口实车验证通行效率与安全性。
+  - 指标：协商成功率、冲突避免率、通行时间改善、误协商率。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- MCM 消息须符合 ETSI TS 103 561 格式与时序
+- 协商失败/超时须降级到单车保守决策，不执行危险机动
+- 轨迹交换须含时间戳与置信区间并做冲突检测
+- 消息须鉴权防伪造（ISO/SAE 21434, R155）
+- 须验证多车协商成功率与冲突避免（HIL + 外场）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（MCM 消息仿真与场景注入）
+- dSPACE/NI HIL（协商状态机与决策验证）
+- MATLAB/Simulink（轨迹规划与冲突检测）
+- SUMO/CARLA（交通与驾驶仿真）
+- 多车外场协同测试平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - maneuver-coordination
-- iso-26262
-- autosar
+- mcm
+- negotiation
+- trajectory
+- intersection
+- sotif

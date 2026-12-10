@@ -1,68 +1,85 @@
 name: defrost-defogg-010
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: defrost-defogg
-description: Expert skill in defrost defogg focusing on hvac domain applications.
+description: 除霜除雾系统技术。覆盖前风挡/侧窗/后窗除霜除雾（空调除湿 + 加热）、传感器（湿度/温度/露点）与雾气预测模型、后窗加热丝控制、以及法规视野要求与验证。
 use_cases:
-- HVAC system development
-- Defrost Defogg optimization
-- Production ECU implementation
+- 前风挡除霜除雾（空调吹风口+除湿+加热）控制策略
+- 侧窗除雾与后窗/后视镜加热丝控制
+- 湿度/温度传感器与玻璃表面温度露点模型
+- 起雾预测与自动除雾（防患于未然）算法
+- 除霜能耗管理与 EV 低温能耗优化
+- 除霜除雾视野法规（ECE R672/78）与环境舱验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R672 / R78（风挡除霜除雾装置法规）
+- FMVSS 103（风挡除霜除雾）
+- ISO 15005（人机工程）
+- ISO 16750（电气环境）
+- ISO 14229 UDS（诊断服务）
+- SAE J902/J903（除霜除雾试验规程）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  除霜除雾由空调（除湿/加热/吹风）、前风挡吹风口、后窗加热丝、侧窗出风与后视镜加热组成，受湿度/温度传感器与控制模型驱动。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 后窗加热丝 | 100-300 W | 印刷电阻丝 |
+  | 后视镜加热 | 10-20 W | 镜片加热 |
+  | 前风挡吹风 | 高风量 + 高温 | 吹面/除霜风门 |
+  | 湿度传感器 | 0-100% RH | 车内/外 |
+  | 露点模型 | 玻璃温度 + 湿度 | 预测起雾 |
 
-  Expert in defrost defogg for automotive hvac systems.
+  ## 2. 工作原理
 
+  - 前风挡除霜：切外循环 + 高温 + 高风量吹向风挡，压缩机工作除湿（蒸发器冷凝除水），快速融化霜/雾。
+  - 除雾（起雾）：降低车内湿度（外循环 + 空调除湿 + 适当升温），提高玻璃温度（暖风吹玻璃），消除雾气。
+  - 后窗/后视镜：电阻加热丝通电升温（典型 40-60 °C），融化霜雾；带温控与定时（10-20 min 自动关）保护。
+  - 侧窗：除霜风门导向侧窗，配合温度与风量。
 
-  ## Approach
+  ## 3. 起雾预测与控制
 
+  - 露点模型：根据车内湿度/温度与玻璃表面温度（可由环境/车内温度估计）计算露点，当玻璃温度接近/低于露点时预测起雾。
+  - 预防性除雾：预测到起雾趋势时提前启动除湿（压缩机 + 外循环 + 风量），防患于未然，减少视野突然模糊。
+  - 自动模式：湿度传感器 + 露点模型自动控制，无需驾驶员手动干预。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 能耗与安全
 
-  2. Design solution following AUTOSAR patterns
+  - 除霜能耗高（压缩机 + 加热 + 风量），EV 低温下显著影响续航，需优化策略（如热泵余热利用、分区除霜）。
+  - 视野为安全相关：除霜除雾效果直接影响驾驶安全，故障（加热丝断路/风门卡滞）须诊断报警。
+  - 后窗加热丝断路检测（电阻异常）报 DTC；定时关闭防止过热与耗电。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 除霜除雾试验（ECE R672/R78、FMVSS 103、SAE J902/J903）：环境舱结冰后测量视野恢复时间与面积（如 20 min 内除霜面积比例）。
+  - 环境舱起雾试验与露点模型标定。
+  - 加热丝功率/温控/定时测试与故障诊断。
+  - HIL 故障注入与环境可靠性（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 除霜除雾效果须符合 ECE R672/R78 与 FMVSS 103 视野要求
+- 起雾预测须基于湿度/玻璃温度露点模型并预防性控制
+- 后窗/后视镜加热须温控与定时，断路须诊断报警
+- 除霜能耗须优化（EV 低温续航影响）
+- 风门/压缩机故障须诊断并提示驾驶员
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 环境舱（除霜除雾试验，SAE J902/J903）
+- 湿度/温度传感器与露点标定设备
+- MATLAB/Simulink（露点模型与控制算法）
+- dSPACE/NI HIL（控制与故障注入）
+- 热成像（玻璃温度分布测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
 - defrost-defogg
-- iso-26262
-- autosar
+- demist
+- heated-rear-window
+- dew-point
+- visibility
+- safety

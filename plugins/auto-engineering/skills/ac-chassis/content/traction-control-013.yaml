@@ -1,68 +1,116 @@
 name: traction-control-013
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: traction-control
-description: Expert skill in traction control focusing on chassis domain applications.
+description: 牵引力控制（TCS/ASR）系统。覆盖驱动轮滑移率估计与目标滑移率设定、发动机扭矩削减与制动干预两种防滑手段、油门请求仲裁、低附/对开路面起步加速控制、与 ABS/ESC/发动机管理的协同，以及功能安全降级与牵引性能/驾驶性验证。
 use_cases:
-- CHASSIS system development
-- Traction Control optimization
-- Production ECU implementation
+- 驱动轮滑移率估计（基于轮速与参考车速）与目标滑移率（典型 5-15%）设定
+- 发动机/电机扭矩削减请求（EMS/MCU）与响应时序标定
+- 制动干预式牵引力控制（Brake-based TCS）单轮压力调节
+- 低附（冰雪/湿滑）与对开路面起步、加速牵引性与方向稳定性控制
+- TCS 与 ABS/ESC 协同（制动/驱动切换）及优先级仲裁
+- 油门请求仲裁、扭矩恢复平滑性与驾驶性（避免扭矩突降/顿挫）
+- HIL 故障注入与整车起步加速、爬坡验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，牵引力控制相关要求）
+- GB 21670-2008（乘用车制动系统技术要求）
+- ISO 26262:2018（TCS 功能安全，ASIL-B/C，非预期驱动扭矩）
+- ISO 21448:2022（SOTIF，滑移估计误差导致驱动力不当）
+- ISO 14229-1:2020（UDS 诊断，TCS 状态与故障）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E 保护、Dem/DTC、FiM 降级）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  TCS（Traction Control System，又称 ASR）防止驱动轮在加速时过度滑转。它复用 ABS 的轮速传感器与 HCU 电磁阀，并与发动机管理系统（EMS）或电机控制器（MCU）通过 CAN 协同削减扭矩。
 
+  信号链：油门踏板/驱动请求 → 目标驱动扭矩 → 驱动轮滑移监测 → TCS 控制（扭矩削减 + 制动干预）→ EMS/MCU + HCU 执行。
 
-  Expert in traction control for automotive chassis systems.
+  | 输入 | 来源 | 用途 |
+  |---|---|---|
+  | 驱动轮/非驱动轮轮速 | 轮速传感器 | 滑移率计算 |
+  | 油门开度 / 扭矩请求 | EMS/VCU（CAN） | 驾驶员意图 |
+  | 方向盘转角 / 横摆 | 转角/横摆传感器 | 转弯工况修正 |
+  | 挡位 / 车速 | TCU/轮速 | 介入门限 |
 
+  ## 2. 工作原理
 
-  ## Approach
+  驱动滑移率 λ_d = (ω·R − v_ref) / (ω·R)。加速时 λ_d 上升，附着系数 μ 在 5-15% 滑移处达到峰值；过度滑转降低牵引效率并损失横向稳定性。
 
+  - 参考车速：取非驱动轮轮速（或无打滑车轮），并结合纵向加速度积分；低附/全轮驱动时采用模型估计。
+  - 路面识别：由滑移-扭矩响应特征判断路面附着（低附时目标滑移偏大以充分利用附着）。
+  - 目标滑移率：高附 5-10%，低附 10-15%，对开路面取折中并优先保证方向稳定。
 
-  1. Analyze requirements against automotive standards
+  ## 3. 控制策略
 
-  2. Design solution following AUTOSAR patterns
+  1. 扭矩削减（主手段）：当驱动轮滑移超阈值，通过 CAN 请求 EMS/MCU 降低扭矩（典型削减 20-80%，降幅与滑移超差成比例）；扭矩响应延迟 50-150 ms，需前馈补偿。
+  2. 制动干预（辅助/快速手段）：对打滑车轮施加单轮制动压力（0.5-5 MPa），快速抑制滑转；常用于起步或对开路面单轮打滑。
+  3. 扭矩恢复：滑移回落后以斜坡恢复扭矩（典型恢复率 100-500 N·m/s），防止二次打滑与顿挫。
+  4. 转弯修正：结合转角/横摆，转弯时降低目标滑移率以保留横向附着。
+  5. 与 ABS 协同：制动请求优先，TCS 让位；加速时 TCS 接管。
 
-  3. Implement with safety and security considerations
+  ## 4. 关键参数表（设计参考区间）
 
-  4. Validate per ISO 26262 requirements
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 目标驱动滑移率 | 5-15% | 高附偏小、低附偏大 |
+  | TCS 介入车速 | 5-15 km/h | 低速起步主用途 |
+  | 扭矩削减幅度 | 20-80% | 随滑移超差 |
+  | 扭矩削减响应 | 50-150 ms | EMS/MCU 延迟 |
+  | 单轮制动压力 | 0.5-5 MPa | 快速防滑 |
+  | 扭矩恢复率 | 100-500 N·m/s | 平顺性 |
+  | 控制周期 | 10-20 ms | 与 ABS 环同步 |
 
+  ## 5. 失效模式与安全机制
 
-  ## Deliverables
+  - 轮速传感器失效 → 滑移无法计算，TCS 降级退出，点亮警告灯。
+  - 扭矩请求未执行/超时：监控 EMS/MCU 扭矩响应一致性，偏差超阈值 → 加大制动干预或退出。
+  - 非预期驱动扭矩（SOTIF/功能安全）：油门信号卡滞、CAN 错误 → 限扭并进入安全状态；扭矩请求 E2E 保护。
+  - 对开路面甩尾：单轮打滑时优先制动该轮 + 限扭，维持方向稳定；与 ESC 联动。
+  - 安全状态：故障时 TCS 退出，常规制动与驱动不受影响。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - HIL：注入轮速/扭矩响应延迟、CAN 错误，验证 TCS 介入与降级、扭矩恢复平滑性。
+  - 整车：低附/对开路面起步加速，测量滑移率、纵向加速度、横摆角速度；爬坡与油门突变驾驶性。
+  - 台架：EMS/MCU 扭矩响应时序、制动干预压力精度。
+  - 标准符合性：ECE R13-H / GB 21670 相关条款、ISO 26262 安全目标验证、ISO 21448 场景分析。
 
-  - Implementation (C/C++/Model)
+  ## 7. 标定与驾驶性优化
 
-  - Test cases and results
+  TCS 标定核心是在牵引效率与驾驶性之间平衡：
+  1. 目标滑移率 Map：高附 5-10%、低附 10-15%，按路面识别结果切换；
+  2. 扭矩削减梯度：削减过快导致顿挫，过慢导致打滑；典型单次削减 20-80%，降幅按滑移超差比例；
+  3. 扭矩恢复率 100-500 N·m/s，防止二次打滑与"窜车"感；
+  4. 对开路面：单轮打滑时优先制动该轮（BR-TCS），比单纯限扭更有效；
+  5. 驾驶性主观评价：全油门起步、低附加速、爬坡、转弯加速场景打分。
+  新能源车电机响应快（20-100 ms），TCS 需与 MCU 紧密配合，避免扭矩震荡；四驱车型需协调前后轴扭矩分配。
 
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 制动请求优先于驱动，TCS 与 ABS/ESC 需明确仲裁与交接
+- 扭矩削减受 EMS/MCU 响应延迟限制，需前馈与制动辅助
+- 目标滑移率需兼顾牵引效率与横向稳定性（转弯时更保守）
+- 实时性：控制周期 10-20 ms
+- 扭矩请求信号经 E2E 保护，防止非预期驱动扭矩
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（滑移率估计与 TCS 控制建模）
+- Vector CANoe/CANalyzer（扭矩请求仿真、E2E 与诊断测试）
+- dSPACE/NI HIL（轮速/扭矩故障注入）
+- ETAS INCA（目标滑移与扭矩恢复标定）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC、RTE、E2E、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
+- tcs
+- asr
 - traction-control
+- slip-control
+- vehicle-dynamics
 - iso-26262
-- autosar

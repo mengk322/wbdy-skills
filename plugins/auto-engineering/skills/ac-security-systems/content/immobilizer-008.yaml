@@ -1,68 +1,86 @@
 name: immobilizer-008
-version: 1.0.0
+version: 2.0.0
 category: security-systems
 domain: automotive
 subcategory: immobilizer
-description: Expert skill in immobilizer focusing on security-systems domain applications.
+description: 发动机电子防盗（Immobilizer）技术。覆盖钥匙转发器（Transponder）、挑战-应答认证、发动机 ECU 防盗匹配、防盗状态机与启动联锁、以及防复制/中继与诊断。
 use_cases:
-- SECURITY-SYSTEMS system development
-- Immobilizer optimization
-- Production ECU implementation
+- 钥匙 Transponder（RFID）与读写器（线圈/基站）设计
+- 挑战-应答（Challenge-Response）双向认证与加密算法
+-  Immobilizer 与 ECU/BCM 的启动联锁与状态机
+- 钥匙匹配（编程/添加）流程与安全（防盗匹配权限）
+- 防复制/防中继攻击（与 PEPS 协同）
+- 防盗故障诊断（DTC）与应急启动策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO/SAE 21434:2021（防盗认证安全）
+- UNECE R155（CSMS 网络安全法规）
+- ISO 26262:2018（启动联锁功能安全）
+- ISO 14229 UDS（诊断与钥匙匹配服务）
+- ISO 14443 / ISO 11784（RFID 转发器标准）
+- AUTOSAR Classic（SecOC/Crypto）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+   Immobilizer 由钥匙内的转发器芯片（带密钥）、读卡线圈（点火开关附近/PEPS 天线）、防盗控制器（常集成于 BCM/仪表）与发动机 ECU 组成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | Transponder | 125 kHz LF，加密芯片 | 密钥存储 |
+  | 认证方式 | 挑战-应答（双向） | 防重放 |
+  | 密钥 | 128-bit 对称/非对称 | 每车唯一 |
+  | 认证时间 | < 0.5-2 s | 启动体验 |
+  | 匹配钥匙数 | 2-8 把 | 可增删 |
 
-  Expert in immobilizer for automotive security-systems systems.
+  ## 2. 认证流程
 
+  - 挑战-应答：ECU/防盗控制器生成随机挑战码 → 通过 LF 发给钥匙 Transponder → 钥匙用密钥计算响应（加密/MAC）→ 返回 → 控制器验证响应正确性 → 认证通过则允许启动。
+  - 双向认证：不仅控制器验证钥匙，钥匙也验证控制器（防伪基站），提升安全性。
+  - 每次挑战随机（防重放），密钥每车唯一（防复制）。
+  - 认证通过后才使能喷油/点火（发动机 ECU 防盗匹配），否则曲轴转动但不启动。
 
-  ## Approach
+  ## 3. 状态机与联锁
 
+  - 状态：未认证 → 认证中 → 已认证 → 启动允许；失败次数超限锁定（防暴力破解），延时后可重试。
+  - 与 PEPS 协同：无钥匙启动时，PEPS 定位到钥匙在车内后触发 Immobilizer 认证（见 keyless-entry），双重保障。
+  - 与 ECU：防盗授权经 CAN 传至 ECU（SecOC/E2E 保护），防止伪造授权报文启动发动机。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制
 
-  2. Design solution following AUTOSAR patterns
+  - 防复制：密钥唯一 + 加密芯片（不可读）+ 挑战随机。
+  - 防中继：与 PEPS 的 UWB 测距协同（见 keyless-entry），防止中继攻击同时绕过定位与认证。
+  - 网络安全（ISO/SAE 21434, R155）：密钥安全存储（HSM）、算法强度、诊断匹配权限控制（需安全访问 Seed-Key）。
+  - 功能安全：启动联锁在认证失败时默认禁止启动（安全状态）；认证相关故障报 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 认证正确性测试（合法钥匙启动/非法钥匙拒绝/重放攻击/复制钥匙）。
+  - 钥匙匹配流程测试（添加/删除钥匙，权限验证）。
+  - 故障诊断（线圈/转发器故障、认证超时）与安全状态验证（HIL）。
+  - 渗透测试（伪基站/中继/暴力破解）与合规（R155/21434）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 认证须挑战-应答双向且挑战随机（防复制/重放）
+- 密钥须每车唯一并安全存储（HSM），算法强度符合 ISO/SAE 21434
+- 启动联锁认证失败须默认禁止启动（安全状态）
+- 钥匙匹配须安全访问授权（Seed-Key），防非法添加钥匙
+- 须与 PEPS/UWB 协同防中继攻击
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（防盗授权报文与 SecOC 测试）
+- dSPACE/NI HIL（认证流程与故障注入）
+- RFID/Transponder 测试设备
+- 网络安全渗透测试工具（重放/伪基站/中继）
+- 钥匙匹配诊断设备（UDS 安全访问）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - security-systems
 - immobilizer
-- iso-26262
-- autosar
+- transponder
+- challenge-response
+- anti-theft
+- secoc
+- r155

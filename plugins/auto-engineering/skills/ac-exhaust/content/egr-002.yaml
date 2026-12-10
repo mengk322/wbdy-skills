@@ -1,68 +1,126 @@
 name: egr-002
-version: 1.0.0
+version: 2.0.0
 category: exhaust
 domain: automotive
 subcategory: egr
-description: Expert skill in egr focusing on exhaust domain applications.
+description: 废气再循环（EGR）系统与控制。覆盖高压/低压 EGR 回路、EGR 阀与冷却器控制、EGR 率估算与闭环、NOx-PM 折中、EGR 与增压协同、沉积物/冷凝问题及 OBD 诊断。
 use_cases:
-- EXHAUST system development
-- Egr optimization
-- Production ECU implementation
+- 高压/低压 EGR 回路方案选型与管路布置设计
+- EGR 阀位置闭环控制与 EGR 率估算模型开发
+- EGR 冷却器效率与冷凝/沉积物问题防治
+- EGR 与 VGT/增压压力解耦协同控制
+- NOx-PM 折中 MAP 标定与排放优化
+- 冷起动/低负荷 EGR 禁用策略与燃烧稳定性保障
+- EGR 阀卡滞/流量不足/传感器故障的 OBD 诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 17691:2018（重型柴油车国六 NOx/PM 限值与 OBD）
+- GB 18352.6:2016（轻型车国六排放要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 诊断服务）
+- EU 2018/858（欧盟型式认证）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  | 类型 | 取气点 | 注入点 | 特点 |
+  |---|---|---|---|
+  | 高压 EGR | 涡轮前（增压前/后） | 进气歧管 | 响应快，受增压压差限制 |
+  | 低压 EGR | DPF 后 | 压气机前 | 流量大、均匀，响应慢 |
+  | 双回路 | 高低压组合 | 两处 | 全工况覆盖，成本高 |
 
+  部件：EGR 阀（电控蝶阀/针阀）、EGR 冷却器（降低进气温度提高 NOx 抑制效果）、EGR 管路、压差/温度/位置传感器。
 
-  Expert in egr for automotive exhaust systems.
+  ## 2. EGR 率估算与控制
 
+  - EGR 率定义：egr_rate = m_egr / (m_air + m_egr) × 100%，或基于进气氧浓度/CO2 浓度测量。
+  - 模型估算：利用 EGR 阀开度、前后压差、温度与气体状态方程计算流量；需考虑脉动与背压。
+  - 闭环控制：目标 EGR 率由转速/负荷 MAP 查表（典型 0-30%，柴油高负荷可 30-40%），阀位置 PID 闭环。
+  - 冷却器：EGR 温度降低 100-200 ℃ 可显著抑制 NOx；冷却效率典型 60-80%，低温时需避免过冷导致冷凝。
 
-  ## Approach
+  ## 3. NOx-PM 折中与燃烧
 
+  - EGR 降低燃烧温度抑制 NOx，但过量 EGR 导致燃烧不完全、PM/碳烟上升、燃烧不稳定。
+  - 目标 EGR 率由 NOx-PM 折中 MAP 决定，并受烟度限制（λ > 典型 1.2-1.5）与燃烧稳定性约束。
+  - 高负荷：限制 EGR 率以保证动力与烟度；低负荷：可提高 EGR 率（排温低有利于 NOx 抑制）。
+  - 汽油机 EGR（内部 EGR via VVT 或外部 EGR）：降低泵气损失与 NOx，典型 0-15%。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 与增压/后处理协同
 
-  2. Design solution following AUTOSAR patterns
+  - EGR-VGT 耦合：VGT 关小提高排气背压促进 EGR 流动，同时提高增压；需解耦控制避免压力振荡。
+  - 低压 EGR 取气于 DPF 后，粉尘少但响应慢；低温启动时低压 EGR 管路冷凝风险。
+  - 与 SCR 协同：高 EGR 降低发动机原排 NOx，减轻 SCR 负担；但可能降低排温影响 SCR 活性。
+  - DPF 再生时通常禁用/降低 EGR 以提高排温与氧含量。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与 OBD
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | EGR 阀卡滞 | 位置反馈与目标偏差 | 限扭/禁用 EGR + DTC |
+  | EGR 流量不足 | 压差/氧传感器模型偏差 | 修正目标/限扭 |
+  | 冷却器泄漏 | 冷却液损失/排气异常 | 停用 EGR |
+  | 冷凝/沉积物 | 压差异常/响应变慢 | 自适应修正，严重时清洗 |
+  | 传感器故障 | plausibility | 模型替代 + 降级 |
 
+  - OBD：监测 EGR 流量偏差（典型 > 10-15% 持续）触发 DTC；国六要求相关监测与 MIL 策略。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：EGR 流量特性、冷却器效率、NOx-PM 折中 MAP、响应与稳态精度。
+  - 整车：国六排放（NOx/PM/PN）、瞬态 EGR 跟踪、冷起动与高原工况。
+  - HIL：阀卡滞/传感器故障/压差异常注入，验证 DTC 与降级。
+  - 耐久：EGR 冷却器沉积物与管路腐蚀后的流量衰减验证。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | EGR 率范围 | 0-30%（柴油可 > 40%） | 负荷相关 |
+  | EGR 冷却器效率 | 60-80% | 温度降低 |
+  | EGR 温度降低 | 100-200 ℃ | 进气侧 |
+  | EGR 阀响应时间 | 100-500 ms | 位置闭环 |
+  | 烟度限制 λ | > 1.2-1.5 | 柴油 |
+  | 汽油机 EGR | 0-15% | 泵气损失优化 |
+  | OBD 流量偏差阈值 | 10-15% | 持续判定 |
+  | 再生时 EGR | 禁用或大幅降低 | 提高排温 |
+  ## 8. 实现与集成要点
+  - 控制任务：EGR 阀位置环 10-20 ms，EGR 率模型 20-50 ms，OBD 监测 100 ms 级。
+  - 流量估算：基于阀有效开度、前后压差与温度计算质量流量，需对进气脉动做平均处理。
+  - 阀控制：蝶阀位置 PID 闭环，带死区与迟滞补偿；执行器响应典型 100-500 ms，需前馈改善瞬态。
+  - 冷却器控制：旁通阀调节 EGR 温度，低温时旁通避免过冷冷凝，高温时全流经冷却器提高 NOx 抑制。
+  - 解耦控制：VGT 开度变化引起背压与 EGR 流量变化时，前馈补偿 EGR 阀开度，避免 NOx/增压振荡。
+  - 瞬态策略：急加速时快速降低 EGR 率保证烟度与响应；减速/怠速可提高 EGR 率降低 NOx。
+  - 沉积物管理：长期运行后冷却器与阀座积碳导致流量衰减，自适应修正阀开度-流量关系并设上限。
+  - 验收项：EGR 率跟踪误差、NOx/PM 折中、冷却效率、响应与稳态、OBD 偏差阈值、耐久后一致性。
+  - 标定数据交付：EGR 率目标 MAP、阀开度-流量曲线、冷却器旁通策略与解耦前馈参数需分版本管理。
+  - 诊断数据交付：阀卡滞、流量不足、冷却器泄漏与沉积物导致偏差的 DTC 和降级策略需形成矩阵。
+  - 台架与整车数据：EGR 率跟踪、NOx/PM 折中、冷却效率、瞬态响应与国六排放结果需归档。
+  - 项目评审点：NOx 抑制效果、烟度裕度、流量模型精度与 OBD 四项需在量产放行前签署。
+  - 经验提示：EGR 流量模型误差常来自排气背压脉动与冷却器积垢，需同时检查压力采样相位与长期自适应上限。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- EGR 率须在 NOx-PM 折中与燃烧稳定性约束内，避免过量导致碳烟
+- EGR 与增压/VGT 需解耦，避免压力振荡与响应恶化
+- 冷却器需防止冷凝与沉积，低温工况需策略规避
+- EGR 阀卡滞/流量不足须在 OBD 中检测并降级
+- 再生工况须降低 EGR 以保证排温
+- EGR 率估算模型须适应老化与积碳
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 发动机排放台架（NOx/PM/EGR 流量测量）
+- ETAS INCA / AVL CONCERTO（EGR MAP 标定）
+- dSPACE/NI HIL（故障注入与 OBD 验证）
+- MATLAB/Simulink（EGR 流量与冷却器模型）
+- Vector CANoe/CANalyzer（排放诊断通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - exhaust
 - egr
-- iso-26262
-- autosar
+- diesel
+- nox-pm-tradeoff
+- egr-cooler
+- obd
+- china-6

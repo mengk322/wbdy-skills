@@ -1,68 +1,83 @@
 name: heating-systems-008
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: heating-systems
-description: Expert skill in heating systems focusing on hvac domain applications.
+description: 汽车采暖系统技术。覆盖燃油车发动机余热采暖（暖风芯体）与电动车 PTC 加热（空气/冷却液 PTC）、加热器控制与功率管理、以及低温采暖性能与能耗优化。
 use_cases:
-- HVAC system development
-- Heating Systems optimization
-- Production ECU implementation
+- 燃油车余热采暖（暖风芯体/冷却液回路）控制
+- 电动车 PTC 加热器（空气 PTC/冷却液 PTC）原理与功率控制
+- PTC 分段投切与 PWM 功率调节策略
+- 采暖与空调/热泵协同（余热优先/PTC 补热）
+- 低温采暖性能与 EV 续航影响优化
+- 加热器诊断（过温/开路）与高压安全
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R100（电动车高压安全）
+- ISO 16750（电气环境）
+- ISO 15022（道路车辆空调，适用参考）
+- ISO 14229 UDS（诊断服务）
+- ISO/SAE 21434:2021（高压加热通信安全）
+- GB/T  automotive 电气安全（适用时）
+instructions: |
+  ## 1. 采暖方案
 
-  ## Core Competencies
+  | 方案 | 热源 | 典型功率 | 特点 |
+  |---|---|---|---|
+  | 燃油车余热 | 发动机冷却液（80-95 °C） | 免费余热 | 需发动机暖机 |
+  | 空气 PTC | PTC 陶瓷加热空气 | 1-5 kW | 即时、简单 |
+  | 冷却液 PTC | 加热冷却液再换热 | 3-10 kW | 可预热电池/座舱 |
+  | 热泵 | 环境热+压缩 | 高效 COP>1 | 低温受限（见 heat-pump） |
 
+  ## 2. PTC 工作原理
 
-  Expert in heating systems for automotive hvac systems.
+  - PTC（正温度系数）陶瓷：温度升高电阻增大，自限温特性（安全，不会过热失控）。
+  - 空气 PTC：直接加热流经的空气，分段投切（多组 PTC 元件）与 PWM 调节功率（典型 1-5 kW，高压 300-600 V）。
+  - 冷却液 PTC：加热冷却液，经暖风芯体加热车内，并可预热动力电池（低温充电/性能）。
 
+  ## 3. 控制策略
 
-  ## Approach
+  - 燃油车：发动机暖机后引入冷却液至暖风芯体，风门/风量控制出风温度；暖机阶段用 PTC 辅助（若有）。
+  - 电动车：优先用热泵/余热（高效），不足时启动 PTC 补热；根据设定温度与环境温度分级投切 PTC 功率。
+  - 功率管理：PTC 功率大（数 kW），需能量管理（电池 SOC 低时限功率），与整车高压系统协调。
+  - 预热：插电/远程预热（Pre-conditioning），利用电网电能预热座舱与电池（需鉴权）。
 
+  ## 4. 安全与诊断
 
-  1. Analyze requirements against automotive standards
+  - 高压安全（UNECE R100）：PTC 高压绝缘监测、互锁、过流保护。
+  - 过温保护：PTC 自限温 + 温度传感器 + 控制器三重保护，过热断电报 DTC。
+  - 开路/短路诊断：PTC 元件与驱动回路监测，故障报 DTC 并禁用相关段。
+  - 通信安全（ISO/SAE 21434）：加热请求经鉴权，防止非法开启耗尽电池。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 验证
 
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 采暖性能试验（环境舱，升温时间与出风温度）与 PTC 功率标定。
+  - 高压安全（绝缘/互锁/过流）与过温保护测试。
+  - EV 续航影响评估（PTC 能耗）与余热/热泵协同优化验证。
+  - 诊断测试（开路/短路/过温）与 EMC（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 高压 PTC 须绝缘监测/互锁/过流保护（UNECE R100）
+- PTC 须自限温 + 传感器 + 控制三重过温保护并报 DTC
+- 采暖须优先余热/热泵、PTC 补热以优化能耗
+- 电动加热请求须鉴权防非法开启（ISO/SAE 21434）
+- 须验证低温升温性能与 EV 续航影响
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 环境舱（采暖性能试验）
+- 高压安全测试设备（绝缘/互锁/过流）
+- 功率分析仪（PTC 功耗测量）
+- Vector CANoe（加热通信与诊断）
+- 热成像与温度数据采集
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
-- heating-systems
-- iso-26262
-- autosar
+- heating
+- ptc
+- coolant-heater
+- high-voltage
+- waste-heat
+- ev-range

@@ -1,68 +1,130 @@
 name: cvt-003
-version: 1.0.0
+version: 2.0.0
 category: transmission
 domain: automotive
 subcategory: cvt
-description: Expert skill in cvt focusing on transmission domain applications.
+description: 无级变速器（CVT）机械与液压系统。覆盖钢带/链条传动、可变锥盘与速比范围、夹紧力与液压回路、起步装置（变矩器/湿式离合器）、CVT 油液与失效保护机制。
 use_cases:
-- TRANSMISSION system development
-- Cvt optimization
-- Production ECU implementation
+- 钢带/链条 CVT 的锥盘夹紧力与速比范围设计
+- 液压控制单元（泵/阀/油路）设计与压力响应标定
+- 起步变矩器/湿式离合器与 CVT 速比协同
+- 钢带打滑边界评估与安全系数标定
+- CVT 油液选型、油温管理与低温响应改善
+- 传动效率与工况（城市/高速）匹配优化
+- 压力/转速/油温传感器故障诊断与跛行策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（非预期速比/动力中断 ASIL-C/D）
+- GB/T 13552:2016（汽车无级变速器技术条件）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/FiM、E2E）
+- SAE J1939-21（商用车扭矩与挡位报文）
+- ISO 21448:2022（SOTIF，非预期速比变化）
+instructions: |
+  ## 1. 机械架构
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 主动轮/从动轮 | 可变锥盘改变钢带半径 | 速比 0.4-2.5（宽比 0.3-3.0） |
+  | 钢带/链条 | 传递扭矩 | 钢带约 8-12 层元素，扭矩 200-400 N·m |
+  | 液压泵 | 提供油压 | 机械泵/电动泵，压力 0.5-6 MPa |
+  | 起步装置 | 变矩器或湿式离合器 | 变矩器增益 1.8-2.5 |
+  | 差速器/终减 | 轮端输出 | 终减比 4-6 |
 
+  ## 2. 速比与夹紧力
 
-  Expert in cvt for automotive transmission systems.
+  - 速比 i = n_primary / n_secondary，工作半径 r = f(i, 中心距)；i 变化通过主动轮/从动轮锥盘轴向位移实现。
+  - 夹紧力需求：F_clamp = K·T_in/(2·μ·R·cos α)，μ 为摩擦系数（典型 0.08-0.12），α 锥半角 11-12°，K 安全系数 1.2-1.8。
+  - 从动轮压力保证夹紧力（防打滑），主动轮压力用于速比调节；两轮压力协调避免钢带偏移与额外磨损。
+  - 打滑判定：速比偏差 > 3-5% 持续 > 100 ms，触发夹紧力阶跃提升（20-40%）与发动机降扭。
 
+  ## 3. 液压系统
 
-  ## Approach
+  - 油路：油泵 → 主调压阀 → 从动轮压力阀/主动轮压力阀 → 锥盘液压缸；油冷与润滑支路。
+  - 压力控制：比例电磁阀 + 压力传感器闭环，响应典型 50-200 ms；低温油黏度大需补偿。
+  - 电动泵在启停/低速时补压，改善响应与油耗。
 
+  ## 4. 起步与驾驶性
 
-  1. Analyze requirements against automotive standards
+  - 变矩器起步：低速依靠变矩器扭矩放大（增益 1.8-2.5），锁止车速典型 40-60 km/h，锁止滑差目标 20-50 rpm。
+  - 湿式离合器起步：滑摩接合，滑摩功受限（典型 < 10-30 kJ/次）。
+  - 速比变化率限制：典型 ±1-5 /s，急加速放宽以拉高发动机转速，但需与扭矩响应匹配避免"橡皮筋"感。
+  - 模拟挡位（手动模式）提供 6-8 个虚拟挡位速比。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 效率与油液
 
-  3. Implement with safety and security considerations
+  - 传动效率：典型 85-92%（低于 DCT/MT），高速锁止后改善。
+  - CVT 油液：专用 CVTF，摩擦特性与钢带/锥盘匹配；油温范围 -40~150 ℃，高温（> 120 ℃）需冷却。
+  - 低温：油液黏度大导致压力响应慢、夹紧力不足风险，需预热或限制扭矩。
 
-  4. Validate per ISO 26262 requirements
+  ## 6. 失效与安全
 
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 钢带打滑 | 速比偏差 | 提高夹紧力 + 降扭，持续则跛行 |
+  | 压力传感器故障 | 模型比较 | 模型压力 + 限扭 |
+  | 转速传感器失效 | 信号丢失 | 固定速比跛行 |
+  | 油温过高 | > 120-140 ℃ | 限扭/冷却加强 |
+  | 通信丢失 | E2E 超时 | 安全扭矩路径 |
 
-  ## Deliverables
+  - ISO 26262：非预期速比/动力丢失 ASIL-C/D，FTTI 典型 100-300 ms。
 
+  ## 7. 验证方法
 
-  - Technical specification
+  - 台架：夹紧力-打滑边界、速比响应、液压压力动态、传动效率测试。
+  - HIL：压力/转速/油温故障注入，验证降级与 FTTI。
+  - 整车：起步、加速、爬坡、拖挂、高低温与主观驾驶性评价。
+  - 寿命：钢带/锥盘磨损与油液老化后的打滑裕度验证。
 
-  - Implementation (C/C++/Model)
+  ## 8. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 速比范围 | 0.4-2.5 | 宽比型 0.3-3.0 |
+  | 夹紧油压 | 0.5-6 MPa | 从动轮侧 |
+  | 钢带扭矩容量 | 200-400 N·m | 视规格 |
+  | 变矩器扭矩增益 | 1.8-2.5 | 起步 |
+  | 打滑阈值 | 速比偏差 3-5% | 持续 > 100 ms |
+  | 夹紧力安全系数 | 1.2-1.8 | 扭矩/温度相关 |
+  | 传动效率 | 85-92% | 全工况 |
+  | 油温上限 | 120-140 ℃ | 超限限扭 |
+  ## 8. 实现与集成要点
+  - 压力控制：主调压阀维持主油路压力，从动轮/主动轮压力阀独立闭环，压力传感器采样 1-5 ms，控制周期 10 ms。
+  - 速比计算：主/从动轮转速差分与滤波，速比分辨率影响打滑检测；传感器齿数误差需在出厂标定中补偿。
+  - 夹紧力自适应：按油温与磨损修正摩擦系数 μ，学习值按扭矩/速比分单元存储并有上下限。
+  - 打滑保护：速比偏差超阈值时先阶跃提升从动轮压力，再请求发动机降扭，避免钢带烧伤与锥盘拉伤。
+  - 起步控制：变矩器锁止前依靠液力传动，锁止过程采用滑差闭环避免抖动；湿式离合器方案需限制滑摩功。
+  - 低温策略：油温 < 0 ℃ 时压力响应慢，采用前馈提前量与速比变化率限制，必要时限制发动机扭矩。
+  - 油液管理：CVTF 更换周期与劣化监测，油液氧化导致摩擦特性变化会改变夹紧力需求。
+  - 验收项：传动效率、速比阶跃响应、夹紧力裕度、打滑保护、低温起步、整车爬坡与拖挂能力。
+  - 标定数据交付：夹紧力安全系数、摩擦系数自适应表、速比变化率限制、压力前馈与油温补偿需分版本管理。
+  - 诊断数据交付：钢带打滑、压力/转速/油温传感器故障、通信丢失的 DTC 与限扭路径需形成矩阵。
+  - 台架与整车数据：速比响应、夹紧力裕度、打滑保护、传动效率、低温起步与爬坡结果需归档。
+  - 项目评审点：打滑裕度、速比控制精度、低温响应与 FTTI 四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 夹紧力必须覆盖全扭矩/油温/磨损工况，打滑保护优先于经济性
+- 速比变化率须与发动机扭矩响应匹配，避免速比超调与冲击
+- 液压压力响应在全温域需满足，低温需补偿
+- 钢带/锥盘磨损需通过自适应补偿，保持打滑裕度
+- 关键信号需 E2E 保护，故障进入跛行或安全扭矩状态
+- 诊断覆盖压力/转速/油温/通信四类故障
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（速比与夹紧力控制模型）
+- AMESim（液压回路建模与压力仿真）
+- dSPACE/NI HIL（故障注入与降级验证）
+- Vector CANoe/CANalyzer（TCU 通信与诊断）
+- ETAS INCA（速比与压力标定）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - transmission
 - cvt
+- steel-belt
+- clamping-force
+- hydraulic-control
 - iso-26262
-- autosar
+- torque-converter

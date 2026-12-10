@@ -1,68 +1,125 @@
 name: injection-004
-version: 1.0.0
+version: 2.0.0
 category: fuel-system
 domain: automotive
 subcategory: injection
-description: Expert skill in injection focusing on fuel-system domain applications.
+description: 喷油器硬件与驱动系统。覆盖电磁阀/压电喷油器结构、峰值保持驱动电路、喷油器流量标定与一致性补偿、喷雾特性与积碳影响、喷射波形诊断及喷油器失效保护。
 use_cases:
-- FUEL-SYSTEM system development
-- Injection optimization
-- Production ECU implementation
+- 电磁阀/压电喷油器选型与驱动电路（peak-hold/boost）设计
+- 喷油器流量与开启延迟标定（不同轨压/脉宽/油温）
+- 喷油器一致性自适应学习与各缸喷油量修正
+- 喷雾形态/贯穿距/雾化质量评估与积碳影响分析
+- 喷油器电流波形诊断（卡滞/堵塞/短路）与 OBD 策略
+- GDI 高压喷油器积碳与 PN 排放关系分析
+- 喷油器驱动 EMC 与线束优化
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（喷油器失控安全目标 ASIL-C/D）
+- GB 18352.6:2016（国六排放与 OBD 要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 喷油器/失火故障码）
+- CISPR 25:2016（无线电骚扰特性）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 喷油器类型
 
-  ## Core Competencies
+  | 类型 | 驱动 | 响应时间 | 应用 |
+  |---|---|---|---|
+  | 电磁阀（PFI/GDI） | 峰值保持电流 | 0.3-1 ms | 主流汽油机 |
+  | 压电（柴油/GDI） | 电压驱动（~150 V） | 0.1-0.5 ms | 多次喷射 |
+  | 柴油共轨电磁阀 | 峰值保持/boost | 0.2-0.5 ms | 共轨系统 |
 
+  - 结构：针阀、衔铁、弹簧、喷孔（GDI 多孔 6-12 孔，孔径 0.1-0.3 mm）；高压密封与回油。
+  - 喷油器流量 Q 随轨压 ΔP 与脉宽 t_inj 变化，需二维 MAP 标定（Q = f(ΔP, t_inj)）。
 
-  Expert in injection for automotive fuel-system systems.
+  ## 2. 驱动电路
 
+  - 峰值保持（peak-hold）：峰值电流 10-20 A（持续 0.2-0.5 ms）快速开启针阀，保持电流 2-5 A 维持开启；峰值由高压电源（boost，典型 40-70 V）提供。
+  - 电压处理：电池电压波动（9-16 V）需闭环电流控制，开启延迟随电压变化（低电压延长 0.2-0.5 ms）。
+  - 压电驱动：充放电能量回收，电压典型 100-200 V；响应快但成本高。
+  - EMC：驱动电流快速变化产生传导/辐射骚扰，需屏蔽线束、滤波与合适的开关斜率。
 
-  ## Approach
+  ## 3. 流量标定与一致性
 
+  - 台架标定：不同轨压（5-35 MPa GDI / 30-250 MPa 柴油）、脉宽、油温下的实际喷油量，生成流量 MAP 与开启延迟补偿。
+  - 一致性：同批次喷油器流量偏差典型 ±2-5%，需通过各缸自适应学习（基于 λ 或转速波动）补偿。
+  - 老化/积碳：GDI 喷孔积碳导致流量下降与喷雾恶化，触发自适应学习上限后报 DTC。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 喷雾特性
 
-  2. Design solution following AUTOSAR patterns
+  - 喷雾锥角（GDI 典型 60-120°）、贯穿距、SMD（索特平均直径，典型 10-30 μm）影响混合气形成与燃烧。
+  - 喷雾撞壁（活塞/缸壁）导致湿壁、碳烟与机油稀释；需与喷油时刻、进气滚流协同标定。
+  - 多次喷射：预喷/主喷/后喷改善噪声、排放与排温；喷射间隔与最小脉宽受限（典型 0.3-0.5 ms）。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与诊断
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 喷油器卡滞（常开/常闭） | 电流波形/轨压/失火 | 切断该缸 + 限扭 |
+  | 喷油器堵塞 | 自适应学习超限/失火 | DTC + 限扭 |
+  | 驱动短路/断路 | 电流波形异常 | 断电保护 |
+  | 泄漏 | 轨压保持不住 | DTC + 低压保护 |
+  | 电压异常 | 开启延迟偏差 | 补偿或限扭 |
 
+  - ISO 26262：喷油器失控导致扭矩失控与催化器损坏，ASIL-C/D；独立关断路径在故障检测后切断喷油使能。
+  - OBD：失火 DTC、自适应超限、喷油器电流波形诊断均需记录。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：流量 MAP、喷雾可视化（激光/高速摄像）、开启/关闭响应、耐久与积碳试验。
+  - HIL：驱动电路故障（短路/断路/卡滞）注入，验证安全关断与 DTC。
+  - 整车：冷起动、瞬态 λ、排放与 OBD 验证。
+  - EMC：CISPR 25 传导/辐射骚扰测试。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 峰值电流 | 10-20 A | 0.2-0.5 ms |
+  | 保持电流 | 2-5 A | 维持开启 |
+  | 开启延迟 | 0.3-1 ms | 电压/轨压相关 |
+  | GDI 喷孔 | 6-12 孔，0.1-0.3 mm | 多孔 |
+  | 喷雾 SMD | 10-30 μm | 雾化质量 |
+  | 最小喷射脉宽 | 0.3-0.5 ms | 多次喷射限制 |
+  | 一致性偏差 | ±2-5% | 需自适应补偿 |
+  | 压电驱动电压 | 100-200 V | 能量回收 |
+  ## 8. 实现与集成要点
+  - 驱动时序：ECU 在曲轴角度中断中计算喷油脉宽与时刻，提前典型 1-2 个齿周期写入驱动定时器，抖动 < 0.1 °CA。
+  - 电流闭环：峰值阶段采用电流采样与比较器控制达到目标峰值，保持阶段切换较低电流，电压波动由闭环吸收。
+  - 开启延迟补偿：按电压/轨压/油温查表补偿有效脉宽，确保实际喷油量与目标偏差 < 典型 2-3%。
+  - 高压回路：boost 电容电压典型 40-70 V，需监测电容电压并在低电压时延长峰值阶段或限制喷射次数。
+  - 波形诊断：采样初级电流波形，识别开启/关闭拐点异常（卡滞、堵塞、短路），作为 OBD 判据。
+  - 一致性学习：基于各缸 λ 贡献或扭矩波动估计喷油量偏差，学习修正限制在 ±5-10%，超限报 DTC。
+  - 积碳对策：GDI 喷油器定期高轨压脉冲清洗策略，避免喷孔堵塞导致喷雾恶化与 PN 升高。
+  - 验收项：流量 MAP 精度、喷油脉宽分辨率（典型 1-5 μs）、喷雾质量、失火 OBD、EMC 与耐久。
+  - 标定数据交付：喷油器流量 MAP、开启延迟表、驱动峰值/保持电流、多次喷射与积碳清洗参数需分版本管理。
+  - 诊断数据交付：卡滞/堵塞/短路/断路/泄漏的电流波形判据、DTC 与安全关断策略需形成矩阵。
+  - 台架与整车数据：流量一致性、喷雾质量、λ 瞬态、失火 OBD、EMC 与耐久结果需归档。
+  - 项目评审点：喷油量精度、驱动鲁棒性、喷雾/PN 表现与故障关断四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 喷油器驱动须在全电压/轨压/温度范围保证开启与关闭响应
+- 喷油失控须在 FTTI 内进入安全关断，独立于主控制通道
+- 流量一致性与积碳需自适应补偿并设上下限
+- 喷雾与喷油时刻须协同避免湿壁与 PN 排放
+- EMC 须满足 CISPR 25 要求
+- 诊断须覆盖卡滞/堵塞/短路/断路/泄漏
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 喷油器流量与喷雾测试台（高速摄像/激光粒径）
+- dSPACE/NI HIL（驱动故障注入与安全验证）
+- ETAS INCA / AVL CONCERTO（喷油脉宽与自适应标定）
+- MATLAB/Simulink（喷油器模型与驱动仿真）
+- EMC 测试系统（CISPR 25）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - fuel-system
 - injection
+- injector-driver
+- peak-hold
+- spray
 - iso-26262
-- autosar
+- obd

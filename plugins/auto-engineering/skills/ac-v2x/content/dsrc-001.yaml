@@ -1,68 +1,91 @@
 name: dsrc-001
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: dsrc
-description: Expert skill in dsrc focusing on v2x domain applications.
+description: DSRC（专用短程通信）技术。覆盖 IEEE 802.11p/WAVE 协议栈、5.9 GHz 频段、IEEE 1609 系列（WSA/安全/网络服务）、FCC/ETSI 法规差异，以及与 C-V2X 的技术对比与共存。
 use_cases:
-- V2X system development
-- Dsrc optimization
-- Production ECU implementation
+- IEEE 802.11p OCB（带外上下文）物理层与 MAC 设计
+- IEEE 1609.3（WSA/WSM）、1609.4（多信道）、1609.2（安全）协议栈
+- DSRC 信道划分（CCH/SCH）与消息广播策略
+- 5.9 GHz 频段法规（FCC Part 90 / ETSI ITS-G5）符合性
+- DSRC 与 C-V2X 的性能对比与部署选择
+- DSRC 安全（签名/证书）与隐私（假名）机制
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- IEEE 802.11p-2010（WAVE 物理层/MAC）
+- IEEE 1609.2/1609.3/1609.4（WAVE 安全/网络服务/多信道）
+- SAE J2735（消息字典 BSM）
+- ETSI TS 102 687/102 637（ITS-G5 DCC/消息）
+- FCC 47 CFR Part 90（5.9 GHz DSRC 法规）
+- ISO/SAE 21434:2021（网络安全）
+instructions: |
+  ## 1. 技术架构
 
-  ## Core Competencies
+  DSRC 基于 IEEE 802.11p（WAVE），工作在 5.9 GHz（5.85-5.925 GHz），采用 OFDM（10 MHz 带宽）。
 
+  | 层 | 标准 | 功能 |
+  |---|---|---|
+  | 物理层/MAC | IEEE 802.11p | OCB 模式，免关联广播 |
+  | 多信道 | IEEE 1609.4 | CCH 控制信道 + SCH 业务信道 |
+  | 网络服务 | IEEE 1609.3 | WSA/WSM，WSMP 协议 |
+  | 安全 | IEEE 1609.2 | 签名/加密/证书 |
+  | 消息字典 | SAE J2735 | BSM/SPAT/MAP |
 
-  Expert in dsrc for automotive v2x systems.
+  - 美国 FCC 划分 7 个 10 MHz 信道（178 CCH + 172/174/176/180/182/184 SCH）。
+  - 欧洲 ITS-G5 类似但频段/DCC 参数略异（ETSI）。
 
+  ## 2. 工作原理
 
-  ## Approach
+  - 免关联广播：802.11p OCB 模式无需 AP/关联，车辆直接广播 BSM（10 Hz，300-800 字节）。
+  - 多信道操作：CCH（178）传安全/管理消息，SCH 传业务（如视频/地图）；1609.4 定义信道切换时序（50 ms 间隔）。
+  - 信道接入：CSMA/CA + EDCA 优先级，安全消息高优先级；DCC（分散拥塞控制）调整发送功率/速率。
+  - 传输范围：典型 300-1000 m（视功率与环境），速率 3-27 Mbps。
 
+  ## 3. 消息集与安全
 
-  1. Analyze requirements against automotive standards
+  - SAE J2735 BSM：位置/速度/航向/加速度/车辆尺寸，10 Hz。
+  - 安全：IEEE 1609.2 定义消息签名（ECDSA P-256）、加密与证书（ enrolment/authorization 证书），假名证书周期更换。
+  - 隐私：假名与身份分离，防止追踪。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. DSRC 与 C-V2X 对比
 
-  3. Implement with safety and security considerations
+  | 维度 | DSRC (802.11p) | C-V2X (LTE-V2X) |
+  |---|---|---|
+  | 时延 | 低（免关联） | 低（PC5） |
+  | 覆盖 | 直连 | 直连+蜂窝 |
+  | 拥塞 | CSMA/CA（退化） | 调度/SPS（更稳） |
+  | 成熟度 | 早期部署 | 后发但生态强 |
+  | 频段 | 5.9 GHz | 5.9 GHz（PC5）+蜂窝 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 验证
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 协议一致性（IEEE 1609/802.11p）与射频测试（5.9 GHz 发射/接收）。
+  - 外场测试（range/丢包/时延）与互操作性测试（不同厂商 OBU/RSU）。
+  - 安全测试（签名验证/证书/重放防护）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- DSRC 须符合 IEEE 802.11p/1609 协议栈与 5.9 GHz 法规
+- 安全消息须签名鉴权并使用假名证书（IEEE 1609.2）
+- DCC 拥塞控制须在信道繁忙时维持安全消息可靠性
+- 多信道切换时序须符合 IEEE 1609.4
+- 须验证与 C-V2X 的共存与互操作性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2X 仿真）
+- IEEE 1609/802.11p 一致性测试系统
+- Keysight/R&S 射频综测仪（5.9 GHz）
+- NS-3/VEINS（网络仿真）
+- OBU/RSU 外场测试设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - dsrc
-- iso-26262
-- autosar
+- 80211p
+- wave
+- ieee-1609
+- 5.9ghz
+- security

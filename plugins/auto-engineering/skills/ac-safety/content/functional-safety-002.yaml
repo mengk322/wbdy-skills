@@ -1,68 +1,96 @@
 name: functional-safety-002
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: functional-safety
-description: Expert skill in functional safety focusing on safety domain applications.
+description: 汽车功能安全体系与方法论总览。覆盖 ISO 26262 安全生命周期、危害分析与风险评估 HARA、ASIL 定级、功能安全概念与技术安全概念、硬件/软件安全实现、以及验证确认与安全论证。
 use_cases:
-- SAFETY system development
-- Functional Safety optimization
-- Production ECU implementation
+- 功能安全生命周期各阶段工作产品规划（概念/系统/HW/SW/生产）
+- HARA 危害分析与 ASIL 定级（S/E/C 三维度）
+- 功能安全概念到技术安全概念的分解与需求追溯
+- 硬件/软件层安全机制设计与独立性论证
+- 安全验证 V&V 与确认措施（Confirmation Measures）
+- 安全论证（Safety Case）构建与功能安全评估
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（道路车辆功能安全，全 12 部分）
+- ISO 21448:2022 SOTIF（预期功能安全）
+- ISO/PAS 8800:2024（AI 安全）
+- ISO/SAE 21434:2021（道路车辆网络安全）
+- AUTOSAR Classic/Adaptive（安全软件架构）
+instructions: |
+  ## 1. 安全生命周期（ISO 26262:2018）
 
-  ## Core Competencies
+  | 阶段 | 主要活动 | 关键工作产品 |
+  |---|---|---|
+  | 概念阶段 | 相关项定义、HARA、安全目标、功能安全概念 | 危害分析、安全目标、FSC |
+  | 系统阶段 | 技术安全要求、系统架构、安全机制 | TSR、系统架构、DFA |
+  | 硬件阶段 | HW 架构、FMEDA、硬件度量 | HW 设计、FMEDA、FTA |
+  | 软件阶段 | SW 安全要求、架构、详细设计、单元测试 | SW 需求、架构、测试报告 |
+  | 生产发布 | 制造/装配/服务安全要求 | 生产安全手册 |
+  | 验证确认 | V&V、确认措施、安全论证 | 验证报告、Safety Case |
 
+  ## 2. HARA 与 ASIL 定级
 
-  Expert in functional safety for automotive safety systems.
+  - 危害识别：分析相关项在正常/失效工况下的潜在危害（如非预期制动、助力丧失）。
+  - 三维度评定：严重度 S0-S3（伤害程度）、暴露度 E0-E4（发生频次）、可控性 C0-C3（驾驶员避免能力）。
+  - ASIL 查表：S×E×C 组合映射到 QM/A/B/C/D；S3+E4+C3 为 ASIL D。
+  - 安全目标：针对每个危害制定安全目标并赋予 ASIL（如"避免非预期制动，ASIL D"）。
 
+  ## 3. 功能安全概念 → 技术安全概念
 
-  ## Approach
+  - 功能安全概念 FSC：定义安全目标的功能性实现（如"监控制动请求合理性并降级"），不涉及具体实现。
+  - 技术安全概念 TSC：将 FSC 分解到系统架构，定义技术安全要求（TSR）与安全机制（如双核锁步、E2E、监控通道）。
+  - TSR 分配到 HW/SW 并向下追溯，ASIL 继承与分解（见 asil-decomposition）。
 
+  ## 4. 硬件与软件安全实现
 
-  1. Analyze requirements against automotive standards
+  ### 硬件
+  - 架构度量：SPFM/LFM/PMHF（见 FMEDA/FTA）。
+  - 相关失效分析 DFA：识别共因与级联失效，论证独立性。
+  - 安全机制：冗余、锁步、ECC、看门狗、电源监控、安全关断路径。
 
-  2. Design solution following AUTOSAR patterns
+  ### 软件
+  - 软件安全要求、分区隔离（Freedom from Interference）、内存保护。
+  - 安全编码规范（MISRA C）、静态分析、单元测试覆盖率要求（ASIL D 分支覆盖 100%）。
+  - 故障注入测试、需求-代码-测试双向追溯。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证确认与安全论证
 
-  4. Validate per ISO 26262 requirements
+  - 验证 V&V：各阶段测试（静态分析、单元/集成/系统测试、HIL、整车试验）。
+  - 确认措施 Confirmation Measures：独立评审、追溯审查、差异分析，确保工作产品正确完整。
+  - 功能安全评估：由独立评估机构/人员评估 Safety Case 的充分性。
+  - 安全论证 Safety Case：结构化论证（如 GSN）汇总所有证据，证明安全目标达成。
 
+  ## 6. SOTIF 与网络安全的关系
 
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - SOTIF（ISO 21448）：处理无故障但功能不足导致的危害（如感知误检），与 ISO 26262 互补。
+  - 网络安全（ISO/SAE 21434）：网络攻击可导致功能安全问题，需在安全分析中考虑（如 SecOC 鉴权防止伪造控制请求）。
+  - 三者统一于整车安全开发流程，需在概念阶段协同分析。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全生命周期各阶段工作产品须完整且双向可追溯
+- ASIL 定级须基于 S/E/C 三维度并保留判定理由
+- 安全机制须满足对应 ASIL 的硬件度量与软件覆盖率要求
+- 相关失效须通过 DFA 论证独立性，避免共因失效破坏冗余
+- ASIL 项目须完成独立确认措施与功能安全评估
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 功能安全生命周期管理工具（Polarion/DOORS/Jama）
+- MATLAB/Simulink（模型化开发与代码生成）
+- FMEDA/FTA 工具（Reliability Workbench）
+- Polyspace/LDRA（静态分析与相关失效）
+- dSPACE/NI HIL（系统验证与故障注入）
+- GSN 安全论证工具
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- functional-safety
 - iso-26262
-- autosar
+- functional-safety
+- hara
+- asil
+- safety-case
+- sotif

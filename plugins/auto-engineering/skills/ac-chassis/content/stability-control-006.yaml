@@ -1,68 +1,113 @@
 name: stability-control-006
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: stability-control
-description: Expert skill in stability control focusing on chassis domain applications.
+description: 车身电子稳定控制（ESC/ESP/DSC）系统。覆盖横摆角速度与质心侧偏角估计、基于名义模型的车辆稳定性判据、不足转向/过度转向识别与单轮选择性制动干预、发动机/电机扭矩削减、传感器冗余与故障降级，以及 Sine-with-Dwell/鱼钩等操稳试验与功能安全验证。
 use_cases:
-- CHASSIS system development
-- Stability Control optimization
-- Production ECU implementation
+- 横摆角速度传感器、横向加速度传感器与方向盘转角信号的采集与零漂标定
+- 名义横摆角速度/侧偏角估计与车辆状态观测器（Luenberger/滑模）设计
+- 不足转向（Understeer）与过度转向（Oversteer）识别及单轮制动干预策略
+- 发动机/电机扭矩削减与制动干预的协调（Yaw Moment 控制）
+- ESC 与 ABS/TCS/AYC/扭矩矢量协同及优先级仲裁
+- 低附/对开路面、紧急变道（麋鹿测试）、Sine-with-Dwell 操稳验证
+- ASIL-D 功能安全：传感器 plausibility、E2E 保护、故障降级与 FTTI
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- FMVSS 126（美国 ESC 强制法规，Sine-with-Dwell 试验）
+- ECE R13-H:2015（制动型式认证，ESC 相关要求）
+- GB 21670-2008 / GB/T 30677（乘用车制动与 ESC 要求）
+- ISO 26262:2018（ESC 功能安全，ASIL-D，FTTI 典型 20-40 ms）
+- ISO 21448:2022（SOTIF，状态估计误差导致非预期干预）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/DTC、FiM）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  ESC 通过比较驾驶员意图（方向盘转角、车速）与车辆实际响应（横摆角速度、横向加速度），在车辆失稳时对单个或多个车轮实施选择性制动，并削减驱动力，产生纠正横摆力矩，维持车辆稳定。
 
+  | 传感器 | 典型量程 | 用途 |
+  |---|---|---|
+  | 横摆角速度传感器 | ±100-300 °/s | 实际横摆响应 |
+  | 横向加速度传感器 | ±1.5-2g | 侧向力/侧偏估计 |
+  | 纵向加速度传感器 | ±1-2g | 坡度/减速度 |
+  | 方向盘转角传感器 | ±500-1000° | 驾驶员意图 |
+  | 轮速传感器 | 0-250 km/h | 车速/滑移 |
 
-  Expert in stability control for automotive chassis systems.
+  ## 2. 车辆状态估计
 
+  - 名义横摆角速度：γ_nom = v · δ / (L · (1 + K·v²))，其中 δ 为前轮转角（由方向盘角/转向比换算），L 轴距，K 不足转向梯度。
+  - 横摆角速度误差：Δγ = γ_actual − γ_nom；侧偏角 β 通过动力学模型或观测器估计（精度目标 ±1-2°）。
+  - 路面附着估计 μ：由轮速滑移、纵向/横向加速度联合估计，供干预门限自适应。
 
-  ## Approach
+  ## 3. 稳定性判据与干预
 
+  1. 过度转向（Oversteer，甩尾）：γ_actual 显著大于 γ_nom，β 增大 → 对外侧前轮施加制动（产生反向横摆力矩），必要时削减驱动力。
+  2. 不足转向（Understeer，推头）：γ_actual 小于 γ_nom → 对内侧后轮施加制动，产生纠正横摆力矩。
+  3. 干预量：按 Δγ 与 β 的 PID/滑模控制计算目标横摆力矩 M_z，分配到各轮制动压力（单轮 1-8 MPa）。
+  4. 扭矩削减：驱动打滑或大侧偏时通过 CAN 请求 EMS/MCU 降低扭矩，与制动协同。
+  5. 退出：误差回到阈值内并保持滞环时间（0.2-0.5 s）后平滑退出，防止振荡。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数表（设计参考区间）
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 横摆角速度精度 | ±1-2 °/s | 零点标定 |
+  | 侧偏角估计精度 | ±1-2° | 观测器 |
+  | ESC 控制周期 | 10-20 ms | 实时闭合 |
+  | 单轮干预压力 | 1-8 MPa | 选择性制动 |
+  | 横摆力矩响应 | 100-300 ms | 干预到车身响应 |
+  | 介入门限 Δγ | 2-6 °/s | 随车速自适应 |
+  | FTTI | 20-40 ms | ASIL-D 安全目标 |
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与安全机制
 
-  4. Validate per ISO 26262 requirements
+  - 传感器零漂/失效：横摆/横向/转角传感器 plausibility 检查（与模型估计交叉验证），超差 → 禁用对应功能并降级。
+  - 状态估计误差（SOTIF）：低 μ、异常载荷导致误判 → 采用多源融合与保守门限，限制干预强度。
+  - 阀/泵故障、压力不足：与 ABS 共用 HCU，故障降级到常规制动。
+  - 通信/E2E：转角、扭矩请求信号经 E2E 保护；超时/CRC 错误禁用相关输入。
+  - 安全状态：危险故障 → ESC 退出，维持常规 ABS/制动功能，点亮警告灯。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - 台架/观测器： Sensor 零漂标定、状态估计精度（横摆/侧偏）验证。
+  - HIL：注入传感器故障、CAN 信号错误、低附场景，验证干预与降级、FTTI。
+  - 整车操稳：Sine-with-Dwell（FMVSS 126）、鱼钩试验、麋鹿测试、对开路面紧急制动/转向，评估横摆角速度峰值、侧偏角、航向角偏差。
+  - 标准符合性：FMVSS 126 / ECE R13-H 型式认证、ISO 26262 故障注入与 FMEDA、ISO 21448 场景验证。
 
+  ## 7. 传感器布置与标定流程
 
-  - Technical specification
+  ESC 传感器通常集成在一个 IMU 模块内（横摆角速度 + 横向/纵向加速度），安装于车辆质心附近以减少安装误差影响。标定流程：
+  1. 传感器零偏与比例因子标定：静止/匀速直线工况下横摆 < ±1°/s、横向加速度 < ±0.05g；
+  2. 方向盘转角传感器零位与转向比标定；
+  3. 名义模型参数识别：轴距、质心高、不足转向梯度 K，通过稳态回转试验拟合；
+  4. 状态观测器增益标定：横摆角速度/侧偏角估计精度（±1-2°/±2°/s）；
+  5. 干预门限与强度：Sine-with-Dwell 与鱼钩试验标定 Δγ 门限（2-6°/s）与单轮制动压力。
+  高重心 SUV/MPV 侧倾风险大，需更保守的门限与更强的干预；低附路面需避免误触发。
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ASIL-D：安全机制独立于主控制通道，FTTI ≤ 40 ms
+- 状态估计精度受传感器噪声/路面/载荷影响，需多源融合与鲁棒设计
+- 实时性：控制周期 10-20 ms，传感器采样 ≤ 10 ms
+- 与 ABS/TCS/扭矩矢量/ADAS 协同，需明确仲裁优先级
+- 网络安全：转角/扭矩请求 E2E 保护与 SecOC 鉴权
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink/CarSim（整车动力学建模与 ESC 控制算法）
+- Vector CANoe/CANalyzer（总线仿真、E2E 测试、诊断）
+- dSPACE/NI HIL（传感器/通信故障注入与实时仿真）
+- ETAS INCA（介入门限与干预强度标定）
+- Polyspace/Klocwork（静态代码分析，ASIL-D 证据）
+- AUTOSAR 工具链（SWC、RTE、E2E、Dem、FiM 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
+- esc
+- esp
 - stability-control
+- vehicle-dynamics
+- yaw-control
 - iso-26262
-- autosar

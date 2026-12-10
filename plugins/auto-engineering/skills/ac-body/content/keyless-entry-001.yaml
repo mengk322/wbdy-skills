@@ -1,68 +1,91 @@
 name: keyless-entry-001
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: keyless-entry
-description: Expert skill in keyless entry focusing on body domain applications.
+description: 无钥匙进入与启动系统（PEPS/RFID）。覆盖低频唤醒（LF）、射频（RF）遥控、智能钥匙定位、无钥匙进入/一键启动逻辑、以及中继攻击防护与 UWB 精确定位。
 use_cases:
-- BODY system development
-- Keyless Entry optimization
-- Production ECU implementation
+- LF 唤醒天线布置与低频唤醒场强标定
+- RF 遥控（315/433 MHz）与滚动码/加密鉴权设计
+- 车内/车外智能钥匙定位（RSSI/到达时间/相位差）
+- 无钥匙进入与一键启动（Push-Start）逻辑与联锁
+- 中继攻击（Relay Attack）防护与 UWB 精确定位方案
+- PEPS 故障诊断、钥匙电池低电量与应急启动
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO/SAE 21434:2021（无钥匙系统网络安全，中继/重放防护）
+- ISO 26262:2018（启动联锁安全相关功能）
+- UNECE R155（CSMS 网络安全法规）
+- AUTOSAR Classic 4.4（SecOC、Crypto 服务）
+- ISO 14229 UDS（PEPS 诊断）
+- IEEE 802.15.4a / UWB（精确定位，FiRa 联盟）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  PEPS 由 LF 发射天线（车外门把手/车内多个）、RF 接收模块、智能钥匙（LF 接收 + RF 发射 + MCU）、PEPS 控制器与启动按钮组成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | LF 频率 | 125 kHz | 低频唤醒，场强 0.1-1 A/m |
+  | RF 频率 | 315/433 MHz | 遥控/钥匙响应 |
+  | UWB | 6-8 GHz | 精确定距，精度 0.1-0.5 m |
+  | 钥匙定位 | RSSI/ToF/AoA | 区开车内/外/后备箱 |
+  | 唤醒电流 | 钥匙 < 10 µA（待机） | 电池寿命 > 2 年 |
 
-  Expert in keyless entry for automotive body systems.
+  ## 2. 工作原理
 
+  - 触发：拉门把手/触摸感应 → PEPS 发射 LF 唤醒帧（含挑战码）→ 钥匙 LF 接收并唤醒 → 钥匙计算响应（加密）→ RF 发送响应 → 车身校验成功后解锁。
+  - 定位：多 LF 天线场强/到达时间差判断钥匙位置，区驾驶位/副驾/后排/车内/后备箱，只解锁被触门。
+  - 一键启动：检测车内钥匙存在 → 踩制动（自动挡）→ 按启动按钮 → 校验钥匙 → 电源模式切换与发动机启动。
+  - 滚动码/加密：遥控与钥匙响应使用滚动码（如 Keeloq）或 AES 加密，防止重放。
 
-  ## Approach
+  ## 3. 网络安全（中继攻击防护）
 
+  - 中继攻击：攻击者用设备放大 LF/RF 信号，伪造钥匙在车内的假象，实现无钥匙盗车。
+  - 防护措施：
+    - UWB 精确定距：基于飞行时间（ToF）测距，距离 > 阈值（如 2-3 m）拒绝，物理上抵御中继。
+    - LF 场强阈值 + 响应时限（典型 < 100 ms）：限制信号放大与转发的时间窗。
+    - 距离绑定（Distance Bounded）协议与随机挑战码。
+  - 符合 ISO/SAE 21434 与 UNECE R155 CSMS 要求，密钥管理与 OTA 更新。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式与应急
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 钥匙电池耗尽 | 无法解锁/启动 | 机械钥匙 + 应急启动（LF 感应区） |
+  | LF 干扰 | 定位失败 | 多天线+重试 |
+  | 中继攻击 | 盗车 | UWB 测距+时限 |
+  | 钥匙丢失 | 非法使用 | Immobilizer 鉴权 |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 场强与定位标定：实车测量各 LF 天线覆盖区，验证车内/外判定准确性（HIL + 整车）。
+  - 功能测试：无钥匙进入/锁车/一键启动/后备箱开启全场景。
+  - 网络安全测试：中继攻击/重放攻击渗透测试，验证 UWB 防护有效性。
+  - 诊断测试：钥匙低电量提示、应急启动流程、DTC 记录。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 遥控与钥匙响应须加密鉴权防重放（ISO/SAE 21434, R155）
+- 须具备中继攻击防护（UWB 精确定距或距离绑定）
+- 钥匙定位须区车内/外/后备箱，防止误解锁
+- 钥匙电池耗尽须支持机械钥匙与应急启动
+- 启动联锁须与 Immobilizer 协同，防止非法启动
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（PEPS 通信与 SecOC 测试）
+- dSPACE/NI HIL（PEPS 逻辑与故障注入）
+- 射频综测仪与频谱仪（LF/RF 场强标定）
+- UWB 定位测试系统（ToF 精度验证）
+- 网络安全渗透测试工具（中继/重放攻击）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
+- peps
 - keyless-entry
-- iso-26262
-- autosar
+- uwb
+- relay-attack
+- secoc
+- immobilizer

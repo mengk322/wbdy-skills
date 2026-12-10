@@ -1,68 +1,93 @@
 name: rollover-protection-002
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: rollover-protection
-description: Expert skill in rollover protection focusing on safety domain applications.
+description: 翻滚保护系统技术。覆盖翻滚传感器（角速度/倾角）、翻滚判别算法、可展开防滚架/帘式气囊、安全带预紧器协同、以及 ASIL-D 点爆安全路径与 FMVSS 208 屋顶强度/动态翻滚验证。
 use_cases:
-- SAFETY system development
-- Rollover Protection optimization
-- Production ECU implementation
+- 翻滚角速度与倾角传感器布置及信号调理
+- 翻滚判别算法（roll rate 阈值/角度积分/能量预测）
+- 帘式气囊与可展开防滚架的点爆时序控制
+- 安全带预紧器与气囊的协同触发策略
+- 翻滚判别的误触发防护（急转弯/颠簸/坡道）
+- FMVSS 208 静态滚转与动态翻滚试验验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- FMVSS 208（乘员碰撞保护，含翻滚与屋顶强度）
+- UNECE R66（客车上部结构强度）
+- ISO 26262:2018（翻滚点爆 ASIL-D 安全路径）
+- ISO 21448:2022 SOTIF（非翻滚工况误触发）
+- ECE R94（前碰协同判别）
+- ISO 14229 UDS（ACU 诊断）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  翻滚保护由 roll 速率传感器（横向角速度）、倾角/加速度传感器、ACU 判别逻辑、帘式气囊（覆盖侧窗）、可展开防滚架（部分车型）与安全带预紧器组成。通常与安全气囊系统共用 ACU。
 
+  | 器件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 横向角速度传感器 | ±300 °/s | MEMS 陀螺，采样 1 kHz |
+  | 倾角/横向加速度 | ±2 g | 用于姿态与重力方向判断 |
+  | 帘式气囊 | 20-40 L/侧 | 保压时间长（> 5 s） |
+  | 点爆电容 | 冗余×2 | 独立于主 SRS 电源域 |
+  | 判别时间 | < 100-150 ms | 翻滚发展相对缓慢 |
 
-  Expert in rollover protection for automotive safety systems.
+  ## 2. 翻滚判别算法
 
+  - 角速度阈值：roll rate 超过典型 150-300 °/s 且持续一定时间，作为主要判据。
+  - 角度积分：对角速度积分得翻滚角度，超过阈值（如 30-60°）确认翻滚趋势。
+  - 预测算法：基于角速度与加速度预测车辆是否达到不可恢复的翻滚（能量判据），提前点爆。
+  - 多轴融合：结合纵向/横向加速度与轮速（判断离地/侧滑），提高判别准确性。
+  - 道路倾角补偿：利用重力方向估计道路 banking，避免坡道/倾斜路误判。
 
-  ## Approach
+  ## 3. 执行与协同
 
+  - 帘式气囊：在确认翻滚后点爆，覆盖侧窗并为乘员提供侧向约束；保压时间长（泄气孔小），应对多次翻滚。
+  - 可展开防滚架：部分敞篷/越野车型在翻滚时弹出，与车身形成生存空间（作动时间典型 < 100 ms）。
+  - 安全带预紧器：翻滚前/同时预紧，将乘员固定在座椅，减少头部与车顶接触。
+  - 点爆时序：预紧器 → 帘式气囊 → 防滚架，按碰撞发展阶段协调（总窗口约 50-150 ms）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制（ASIL-D）
 
-  2. Design solution following AUTOSAR patterns
+  - 传感器冗余：roll 速率双通道交叉校验，偏差超限降级。
+  - 电源冗余：独立点火电容，掉电维持点爆能量。
+  - 点火回路诊断：点火丝电阻、SCR/MOSFET 双开关串联，防误点爆。
+  - 误触发防护：急转弯、过减速带、单侧上马路牙等场景需通过阈值与时间窗组合排除。
+  - 失效安全：危险故障时禁止点爆（安全状态），点亮 SRS 灯并记录 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与验证
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 角速度零漂 | 误触发 | 零偏监测+交叉校验 |
+  | 传感器饱和 | 漏判 | 量程监测 |
+  | 电容失效 | 无法点爆 | 冗余电容+诊断 |
+  | 时序错误 | 保护不足 | 程序流监控 |
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：静态滚转试验（FMVSS 208 屋顶强度，承受 1.5 倍整备质量）；动态翻滚试验（Curb-trip/鱼钩工况）；HIL 注入传感器故障验证 FTTI 与安全状态；整车试验测量假人头部与车顶间隙（须 > 100 mm 残余生存空间）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 翻滚判别须多传感器融合，避免急转弯/坡道等工况误触发
+- 帘式气囊保压时间须覆盖多次翻滚（典型 > 5 s）
+- 点爆安全路径须满足 ASIL-D，FTTI 与电源冗余符合要求
+- 可展开防滚架作动时间须早于车顶触地
+- 须通过 FMVSS 208 静态滚转与动态翻滚试验验证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（翻滚判别算法与车辆动力学仿真）
+- dSPACE/NI HIL（故障注入与决策验证）
+- LS-DYNA（翻滚与乘员伤害仿真）
+- Vector CANoe（ACU 通信与诊断）
+- 整车翻滚试验设施（Curb-trip/鱼钩试验）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- rollover-protection
+- rollover
+- curtain-airbag
+- roll-rate
 - iso-26262
-- autosar
+- fmvss-208
+- srs

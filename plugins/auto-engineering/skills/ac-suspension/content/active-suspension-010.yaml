@@ -1,68 +1,114 @@
 name: active-suspension-010
-version: 1.0.0
+version: 2.0.0
 category: suspension
 domain: automotive
 subcategory: active-suspension
-description: Expert skill in active suspension focusing on suspension domain applications.
+description: 主动悬架（Active Suspension）控制系统。覆盖液压/机电作动器构型、天棚/地棚与 LQR/模型预测控制策略、车身加速度与姿态控制、作动器带宽与功耗约束、能量供给与失效降级（退化为被动/半主动悬架），以及随机路面与冲击输入下的平顺性与操稳验证。
 use_cases:
-- SUSPENSION system development
-- Active Suspension optimization
-- Production ECU implementation
+- 主动悬架作动器构型选型（液压作动器 / 电机+减速 / 电磁作动器）
+- 天棚控制（Skyhook）、地棚控制（Groundhook）与 LQR/最优控制策略实现
+- 车身垂向加速度、俯仰/侧倾姿态与轮跳控制的综合优化
+- 模型预测控制（MPC）与路面预瞄（Preview）前馈控制开发
+- 作动器力/带宽/功耗约束下的控制分配与限幅
+- 失效降级：作动器故障时切换到被动/半主动模式与安全状态
+- 随机路面、冲击路面（减速带）与操稳试验及 ISO 2631 平顺性评价
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 2631-1:1997（人体承受全身振动评价，平顺性指标）
+- ISO 26262:2018（主动悬架功能安全，作动器失控导致失稳，ASIL-B/C）
+- ISO 21448:2022（SOTIF，作动器异常导致非预期车身运动）
+- GB/T 4970-2009（汽车平顺性试验方法）
+- ECE R / GB 12676（相关制动与稳定性协同要求）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E、Dem/DTC、Diag）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  主动悬架通过作动器向车身与车轮之间主动施加控制力，突破被动悬架"弹簧+阻尼"的固定关系，可同时改善平顺性与操稳性。按作动器分为：
 
+  | 类型 | 作动器 | 带宽 | 力范围 | 特点 |
+  |---|---|---|---|---|
+  | 液压主动 | 伺服阀+液压缸 | 10-30 Hz | 2-10 kN | 力大、响应快，功耗与成本高 |
+  | 机电主动 | 电机+减速+丝杠 | 5-20 Hz | 2-8 kN | 结构紧凑，效率较高 |
+  | 电磁作动器 | 直线电机 | > 50 Hz | 1-5 kN | 响应极快，成本/功耗高 |
 
-  Expert in active suspension for automotive suspension systems.
+  组成：车身/车轮加速度传感器、位移传感器、控制器、作动器、能量供给（液压泵/电源）与 ECU。
 
+  ## 2. 控制策略
 
-  ## Approach
+  - 天棚控制（Skyhook）：虚拟阻尼器连接车身与惯性空间，抑制车身共振，改善平顺性；F_sky = −c_sky·ẋ_body。
+  - 地棚控制（Groundhook）：虚拟阻尼连接车轮与地面，抑制轮跳、提升轮胎接地（操稳）。
+  - 混合控制：加权天棚/地棚，权衡平顺性与接地性。
+  - LQR/最优控制：以车身加速度、悬架行程、轮胎动载为状态/控制加权，求最优反馈增益。
+  - MPC + 预瞄：利用前方路面（摄像头/激光雷达预瞄）提前控制，进一步降低车身加速度。
 
+  ## 3. 关键参数表（设计参考区间）
 
-  1. Analyze requirements against automotive standards
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 作动器最大力 | 2-10 kN/轮 | 决定控制权限 |
+  | 作动器带宽 | 10-50 Hz | 有效控制频段 |
+  | 车身垂向加速度 RMS | 0.3-0.8 m/s² | 平顺性目标 |
+  | 控制周期 | 1-5 ms | 高频控制 |
+  | 系统功耗 | 1-5 kW | 能量需求 |
+  | 作动器行程 | ±50-100 mm | 物理限制 |
+  | 力跟踪精度 | ±5-10% | 闭环 |
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 作动器与能量
 
-  3. Implement with safety and security considerations
+  - 液压式：响应快、力密度高，但需泵/管路/油液，功耗与噪声大；作动器带宽 10-30 Hz。
+  - 机电式：电机+滚珠丝杠，效率高、易集成，带宽 5-20 Hz，力密度中等。
+  - 能量回收：部分方案可回收悬架振动能量，降低功耗（自供能研究热点）。
+  - 控制限幅：作动器力、行程、变化率与电源电压均需限幅，超限退化为半主动/被动。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与安全机制
 
+  - 作动器卡滞/泄漏/电机故障 → 检测到力-指令偏差 → 切换到被动/半主动模式（阀开到中等阻尼），保证基本行驶。
+  - 传感器故障（车身加速度/位移）→ 冗余或模型估计替代；失效 → 降级到被动。
+  - 能源系统故障 → 作动器断电，退化为被动悬架；点亮故障灯。
+  - 非预期大力输出（SOTIF/功能安全）：作动力限幅与 plausibility 监控，超差 → 关断作动器。
+  - 安全状态：任何危险故障 → 作动器回中/卸力，保证车辆稳定可控。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：作动器力-带宽、功耗、响应测试；1/4 车与整车半实物试验。
+  - HIL：注入传感器失效、作动器卡滞、能源故障，验证降级与安全状态。
+  - 整车：随机路面（ISO 8608 谱）、减速带冲击、蛇形/双移线操稳，测车身加速度 RMS、俯仰/侧倾、轮胎接地率。
+  - 平顺性评价：按 ISO 2631-1 与 GB/T 4970 计算加权加速度 RMS 与主观感觉分。
 
-  - Technical specification
+  ## 7. 路面输入与能量流分析
 
-  - Implementation (C/C++/Model)
+  主动悬架性能与路面激励频谱密切相关。典型路面按 ISO 8608 分为 A-H 级，功率谱密度 G_q(n)=G_q(n0)·(n/n0)^(−w)，w≈2。控制策略需针对共振区（车身 1-1.5 Hz、车轮 8-12 Hz）优化：
+  | 频段 | 主要对象 | 控制目标 |
+  |---|---|---|
+  | 0.5-2 Hz | 车身垂向/俯仰/侧倾 | 隔振、姿态抑制 |
+  | 2-8 Hz | 悬架行程 | 限幅、防止触底 |
+  | 8-15 Hz | 车轮跳动 | 接地性（地棚） |
+  能量流：主动作动器功耗 1-5 kW，高频大出力显著增加能耗；可通过能量回收作动器回收部分振动能量。标定需权衡平顺性提升与能耗/成本，并验证作动器力/行程限幅下的降级平顺性。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 作动器带宽/力/行程/功耗受限，控制律须含限幅与降级
+- 实时性：高频控制周期 1-5 ms，传感器同步采样
+- 失效必须退化为被动/半主动，保证基本平顺性与安全
+- 主动力输出需限幅与监控，防止非预期车身运动（ISO 26262 / SOTIF）
+- 与 ESC/转向协同，姿态控制不得干扰稳定性控制
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink/CarSim（整车动力学与控制律建模）
+- dSPACE/NI HIL（作动器/传感器故障注入与实时仿真）
+- Vector CANoe/CANalyzer（总线仿真、诊断与 E2E 测试）
+- ETAS INCA（控制参数与 weighting 标定）
+- AMESim（液压/机电作动器建模）
+- 四立柱 / 道路试验系统（平顺性与姿态验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - suspension
 - active-suspension
+- skyhook
+- lqr
+- mpc
+- ride-comfort
 - iso-26262
-- autosar

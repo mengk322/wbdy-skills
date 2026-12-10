@@ -1,68 +1,86 @@
 name: v2p-communication-002
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: v2p-communication
-description: Expert skill in v2p communication focusing on v2x domain applications.
+description: 车-行人（V2P）通信应用。覆盖行人/非机动车弱势道路使用者（VRU）携带设备（手机/可穿戴）的信号广播、碰撞预警、盲区与横穿预警、以及隐私与功耗管理。
 use_cases:
-- V2X system development
-- V2P Communication optimization
-- Production ECU implementation
+- VRU 设备（手机/ beacon）V2P 消息广播与发现
+- 车辆对行人碰撞预警（V2P FCW）与横穿预警
+- 盲区/遮挡场景（NLOS）下行人检测增强
+- VRU 定位精度（GNSS/蓝牙 AoA）与置信度处理
+- 隐私保护（假名/最小化信息）与功耗管理
+- V2P 应用 HIL 与外场（含儿童/骑行者）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- 3GPP TS 23.285（V2X，含 V2P）
+- ETSI TS 102 637（V2X 消息，含 VRU）
+- ISO/SAE 21434:2021（通信安全与隐私）
+- ISO 21448 SOTIF（VRU 场景功能不足）
+- UNECE R155（CSMS）
+- IEEE 802.11p/1609.2（DSRC V2P 安全，适用时）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  V2P 通过行人携带的手机 App/可穿戴 beacon 广播位置与状态，车辆接收后融合传感器进行预警。
 
+  | 要素 | 典型参数 | 说明 |
+  |---|---|---|
+  | VRU 设备 | 手机/ beacon，BLE/PC5 | 广播位置/速度 |
+  | 广播频率 | 1-10 Hz | 功耗与实时折中 |
+  | 定位精度 | GNSS 5-10 m / AoA 1-3 m | 影响预警准确性 |
+  | 通信距离 | 50-300 m | 视技术 |
+  | 时延 | < 100-500 ms | 应用相关 |
 
-  Expert in v2p communication for automotive v2x systems.
+  ## 2. 工作原理
 
+  - 发现与广播：VRU 设备周期性广播 ID（假名）、位置、速度、航向与设备类型（行人/骑行者/儿童）。
+  - 预警算法：车辆计算与 VRU 的 TTC/碰撞风险，结合本车传感器与地图（人行道/路口）判定威胁，分级提示驾驶员（HMI/声光）或触发 AEB。
+  - NLOS 增强：V2P 可探测被遮挡（如停放的车后、建筑拐角）的行人，弥补摄像头/雷达视距限制。
+  - 场景：路口横穿、路边行走、骑行者并排、儿童突然冲出。
 
-  ## Approach
+  ## 3. 定位与置信度
 
+  - GNSS 定位误差（5-10 m）可能导致误告警，需地图匹配（限制到人行道/路口区域）与置信度加权。
+  - 蓝牙 AoA/ToF 或 UWB 可提升至 1-3 m，但需基础设施或设备支持。
+  - 融合车辆传感器（视觉检测行人）交叉验证，降低误报。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与隐私
 
-  2. Design solution following AUTOSAR patterns
+  - 消息签名鉴权（C-V2X/DSRC 证书），防伪造行人（ISO/SAE 21434, R155）。
+  - 隐私保护：假名 ID 周期更换、最小化广播信息（不暴露真实身份），符合隐私法规。
+  - 功耗：VRU 设备广播频率与发射功率需平衡预警实时性与电池寿命。
+  - SOTIF：处理定位漂移、设备多样性（不同手机性能）、误报/漏报场景。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL：注入 VRU 场景（横穿/并排/遮挡）验证预警算法与误报率。
+  - 外场：真实行人与骑行者场景（含儿童），测量检测率与误报率。
+  - 安全测试：伪造 VRU 消息的防护验证。
+  - 一致性：3GPP/ETSI V2P 消息测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- V2P 消息须鉴权防伪造（ISO/SAE 21434, R155）
+- VRU 定位误差须通过地图匹配与传感器融合抑制误报
+- 须保护 VRU 隐私（假名/最小化信息）
+- 须兼顾 VRU 设备功耗与预警实时性（1-10 Hz）
+- 须覆盖儿童/骑行者/遮挡等 VRU 场景的外场验证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2P 消息仿真）
+- dSPACE/NI HIL（预警算法验证）
+- GNSS/蓝牙 AoA/UWB 定位测试设备
+- NS-3/SUMO（网络与交通仿真）
+- 外场 VRU 测试（含行人/骑行者假人）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
-- v2p-communication
-- iso-26262
-- autosar
+- v2p
+- vru
+- pedestrian
+- collision-warning
+- privacy
+- sotif

@@ -1,68 +1,126 @@
 name: fuel-pump-002
-version: 1.0.0
+version: 2.0.0
 category: fuel-system
 domain: automotive
 subcategory: fuel-pump
-description: Expert skill in fuel pump focusing on fuel-system domain applications.
+description: 汽车燃油泵系统与控制。覆盖油箱内电动燃油泵、机械泵与 GDI/柴油高压泵、压力调节与流量控制、无刷泵驱动、气蚀与低油位保护、燃油泵诊断与失效降级。
 use_cases:
-- FUEL-SYSTEM system development
-- Fuel Pump optimization
-- Production ECU implementation
+- 油箱内电动燃油泵（涡轮式/齿轮式）流量与压力匹配设计
+- GDI 高压燃油泵（柱塞泵）与低压泵协同控制
+- 柴油高压共轨泵供油与轨压调节
+- 无刷燃油泵驱动（FPM）与占空比/转速控制
+- 低油位/倾斜工况气蚀（cavitation）与吸油保护策略
+- 燃油泵电流/压力/转速故障诊断与跛行策略
+- 燃油泵噪声（NVH）与电磁干扰优化
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（燃油压力丢失/断油安全目标 ASIL-B/C）
+- GB 18352.6:2016（国六排放与蒸发排放要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 燃油系统故障码）
+- CISPR 25:2016（无线电骚扰特性）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 燃油泵类型
 
-  ## Core Competencies
+  | 类型 | 压力 | 流量 | 应用 |
+  |---|---|---|---|
+  | 电动低压泵（in-tank） | 0.3-0.6 MPa | 50-200 L/h | PFI/GDI 低压供油 |
+  | 机械泵 | 0.2-0.4 MPa | 视发动机 | 化油器/柴油低压 |
+  | GDI 高压泵（柱塞式） | 5-35 MPa | 视排量 | 缸内直喷 |
+  | 柴油共轨高压泵 | 30-250 MPa | 视排量 | 柴油共轨 |
 
+  - 电动泵由直流电机（有刷/无刷）驱动，涡轮泵/齿轮泵/叶片泵产生流量；内置单向阀保持残余压力。
+  - 高压泵由凸轮轴驱动（GDI/柴油），带油量计量阀（计量单元）调节供油量。
 
-  Expert in fuel pump for automotive fuel-system systems.
+  ## 2. 压力与流量控制
 
+  - 低压系统：燃油压力调节器（回油式或无回油式）维持歧管相对压力（典型 0.3-0.6 MPa）；无回油系统由 ECU 控制泵占空比调节。
+  - 高压系统：ECU 通过计量阀控制高压泵供油量，轨压传感器闭环 PID 控制（GDI 5-35 MPa，柴油 30-250 MPa）。
+  - 泵流量需覆盖最大喷油量 + 回流 + 冷却流量，并留 20-50% 裕度。
+  - 无刷泵：ECU/FPM 通过 PWM 或 LIN/CAN 控制转速，实现按需供油、降低功耗与噪声。
 
-  ## Approach
+  ## 3. 气蚀与低油位保护
 
+  - 气蚀（cavitation）：低压侧压力低于燃油饱和蒸汽压产生气泡，导致供油不足、噪声与泵损坏。
+  - 触发条件：低油位（< 10-15%）、高油温、高海拔、急加速/急转弯液位倾斜。
+  - 对策：低油位限扭、泵转速限制、油箱挡板/集油池设计、增压油箱（用于高性能/赛车）。
+  - 高压泵吸油不足会导致轨压波动与喷油量误差，需低压前馈补偿。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式与诊断
 
-  2. Design solution following AUTOSAR patterns
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 泵不工作 | 轨压建立失败/电流异常 | 限扭/熄火保护 |
+  | 压力过低 | 轨压与模型偏差 | 增大占空比/限扭 |
+  | 压力过高 | 安全阀开启 | 泄压/限扭 |
+  | 泵卡滞/短路 | 电流波形异常 | 断电保护 + DTC |
+  | 高压泵计量阀故障 | 轨压无法调节 | 跛行 |
 
-  3. Implement with safety and security considerations
+  - OBD：燃油压力低/高、泵电流异常、轨压响应超时记录 DTC。
+  - ISO 26262：燃油压力丢失导致动力中断，ASIL-B/C；高压系统过压需机械泄压阀保护。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. NVH 与 EMC
 
+  - 泵噪声：齿轮啮合/叶片 through-flow 频率与结构共振；对策：隔振安装、脉动阻尼器、转速优化。
+  - 电磁干扰：泵电机换向噪声通过线束传导，需滤波与屏蔽，满足 CISPR 25。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：泵流量-压力特性、电流/转速特性、气蚀边界、高压泵容积效率。
+  - 整车：低油位/高油温/高海拔/急转弯供油稳定性，冷起动首次建压时间（典型 < 1-2 s）。
+  - HIL：泵故障/压力传感器故障注入，验证诊断与跛行。
+  - 耐久：泵寿命（典型 > 4000-10000 h）、磨损后流量衰减。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 低压泵压力 | 0.3-0.6 MPa | 相对歧管 |
+  | 低压泵流量 | 50-200 L/h | 视发动机 |
+  | GDI 高压泵压力 | 5-35 MPa | 柱塞泵 |
+  | 柴油共轨压力 | 30-250 MPa | 高压泵 |
+  | 低压泵电流 | 3-10 A | 有刷/无刷 |
+  | 首次建压时间 | < 1-2 s | 冷起动 |
+  | 低油位保护阈值 | 10-15% | 限扭 |
+  | 高压泵容积效率 | 70-90% | 转速相关 |
+  ## 8. 实现与集成要点
+  - 低压控制：无回油系统由 ECU 按目标压力与实际压力偏差调节泵占空比，控制周期 10-20 ms；有回油系统由机械调压阀维持。
+  - 高压控制：GDI/柴油高压泵计量阀 PID + 前馈（按喷油总量），轨压传感器闭环，轨压波动补偿到喷油脉宽。
+  - 建压策略：起动前预泵油典型 0.3-1 s 建立低压，高压泵在首个喷油事件前完成建压，避免起动延迟。
+  - 气蚀防护：低油位时降低泵转速并限扭；倾斜工况利用液位模型判断吸油口暴露风险并提前降扭。
+  - 无刷泵通信：FPM 通过 PWM/LIN 接收目标转速，反馈电流/转速给 ECU，通信丢失时进入默认占空比。
+  - 电流诊断：泵电流与转速模型比较，堵转电流异常升高时断电保护，避免线束与泵体过热。
+  - 压力保持：停机后单向阀保持残余压力（典型 > 50-100 kPa），便于下次快速起动并减少气蚀。
+  - 验收项：流量-压力特性、首次建压时间、低油位/高油温/高海拔供油稳定性、电流诊断与耐久。
+  - 标定数据交付：低压目标压力、泵占空比-转速曲线、高压计量阀 PID、建压与气蚀保护参数需分版本管理。
+  - 诊断数据交付：泵不工作、压力低/高、电流异常、计量阀故障的 DTC 与跛行策略需形成矩阵。
+  - 台架与整车数据：流量-压力特性、首次建压时间、极端工况供油稳定性、耐久与 EMC 结果需归档。
+  - 项目评审点：供油裕度、建压时间、气蚀防护与故障降级四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 燃油压力/流量须覆盖全工况（含高海拔/高温/低油位）并留裕度
+- 高压系统须有机械泄压保护，过压不得损坏部件
+- 气蚀需通过策略与结构设计避免，低油位限扭须平滑
+- 泵故障须在 OBD 中检测并提供跛行策略
+- 无刷泵控制须支持按需供油以降低功耗与 NVH
+- EMC 须满足 CISPR 25 要求
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 燃油泵流量/压力测试台
+- ETAS INCA / Vector CANape（泵控制与轨压标定）
+- dSPACE/NI HIL（泵与轨压故障注入）
+- MATLAB/Simulink（燃油系统与轨压控制建模）
+- EMC 测试系统（CISPR 25）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - fuel-system
 - fuel-pump
-- iso-26262
-- autosar
+- high-pressure-pump
+- fuel-rail
+- obd
+- cavitation
+- nv

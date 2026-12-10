@@ -1,68 +1,84 @@
 name: collective-perception-003
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: collective-perception
-description: Expert skill in collective perception focusing on v2x domain applications.
+description: 协同感知（Collective Perception）技术。覆盖多车/路侧感知数据融合（CPM/Perception Message）、目标级与原始级融合、时空对齐、置信度管理与感知一致性，提升超视距感知能力。
 use_cases:
-- V2X system development
-- Collective Perception optimization
-- Production ECU implementation
+- 协同感知消息（CPM/Perception Message）交换与解析
+- 多源感知目标级融合（关联/跟踪/滤波）算法
+- 时空对齐（时间戳/坐标变换/延迟补偿）
+- 感知置信度估计与冲突消解
+- 超视距（NLOS）与遮挡场景感知增强
+- 协同感知 HIL 与外场一致性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ETSI TS 102 637-3 / EN 302 637-3（CPM 协同感知消息）
+- SAE J2735 / J2945（感知消息，适用时）
+- 3GPP TS 23.285（V2X 架构）
+- ISO 21448 SOTIF（感知功能不足）
+- ISO/SAE 21434:2021（通信安全）
+- UNECE R155（CSMS）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  协同感知融合自车与他车/RSU 的感知目标，形成统一环境模型。
 
+  | 融合层级 | 数据 | 优点 | 挑战 |
+  |---|---|---|---|
+  | 目标级（Late Fusion） | 目标列表（位置/速度/类别） | 带宽低 | 关联误差 |
+  | 特征级 | 特征向量 | 折中 | 需统一特征 |
+  | 原始级（Early Fusion） | 点云/图像 | 信息全 | 带宽大 |
 
-  Expert in collective perception for automotive v2x systems.
+  - CPM（ETSI）广播本车感知目标及自身状态，频率典型 1-10 Hz（自适应）。
 
+  ## 2. 融合流程
 
-  ## Approach
+  - 时空对齐：将他车目标从其本地坐标/时间戳变换到本车坐标系与当前时刻（外推补偿通信延迟，典型 20-100 ms）。
+  - 数据关联：用位置/速度/类别相似度（如最近邻/JPDA）关联多源目标，处理同一目标多个观测。
+  - 跟踪滤波：卡尔曼/扩展卡尔曼滤波融合多观测，输出目标状态与协方差（不确定性）。
+  - 置信度管理：基于源可信度、观测次数、一致性给目标赋置信度；冲突观测（如类别不一致）按证据消解或降权。
 
+  ## 3. 关键技术
 
-  1. Analyze requirements against automotive standards
+  - 定位误差传播：他车 GNSS 误差（1-5 m）叠加外推误差，需协方差传播与地图匹配。
+  - 通信带宽：CPM 消息大小随目标数增长，需基于相关性/距离筛选上报目标（动态频率与内容裁剪）。
+  - 一致性：多车对同一目标描述不一致时，用信任模型与时间戳新鲜度裁决。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 安全与 SOTIF
 
-  3. Implement with safety and security considerations
+  - 消息签名鉴权防伪造感知数据（ISO/SAE 21434, R155）——伪造目标可导致危险规避动作。
+  - SOTIF：处理感知功能不足（恶劣天气/遮挡/传感器局限），协同感知应提升而非引入新的误判。
+  - 降级：通信丢失或数据不可信时退回本地感知，标记协同目标为低置信度。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 验证
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 数据回放 + HIL：注入多车感知消息验证融合与时空对齐。
+  - 外场：多车编队/路口场景验证 NLOS 感知与一致性（对比真值）。
+  - 指标：目标关联正确率、位置误差、误报率、感知覆盖范围提升。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 协同感知消息须符合 ETSI CPM/SAE 标准并及时空对齐
+- 多源目标须数据关联与跟踪滤波，输出置信度
+- 感知数据须鉴权防伪造（ISO/SAE 21434, R155）
+- 须处理感知功能不足场景（SOTIF），避免引入误判
+- 通信丢失时须降级到本地感知
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（CPM 消息仿真与注入）
+- dSPACE/NI HIL（融合算法验证）
+- MATLAB/Simulink（多源融合与滤波）
+- NS-3/CARLA（网络与感知联合仿真）
+- 多车外场测试平台与真值系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - collective-perception
-- iso-26262
-- autosar
+- cpm
+- sensor-fusion
+- tracking
+- nlos
+- sotif

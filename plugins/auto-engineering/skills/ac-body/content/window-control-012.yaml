@@ -1,68 +1,93 @@
 name: window-control-012
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: window-control
-description: Expert skill in window control focusing on body domain applications.
+description: 电动车窗控制与防夹系统。覆盖车窗升降电机 H 桥驱动、霍尔位置闭环、防夹算法（电流/纹波/力矩）、一键升降与初始化标定、以及 LIN 门模块通信与诊断。
 use_cases:
-- BODY system development
-- Window Control optimization
-- Production ECU implementation
+- 车窗电机 H 桥驱动与 PWM 调速设计
+- 霍尔脉冲位置闭环与一键升降（Auto Up/Down）
+- 防夹算法（电流阈值/纹波计数/力矩梯度）实现
+- 车窗初始化标定（上下限学习）与位置记忆
+- 防夹力法规符合性（FMVSS 118/UNECE R21）验证
+- LIN 门模块通信、诊断与 breeds 降级策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- FMVSS 118（电动车窗防夹法规）
+- UNECE R21（乘员保护，车窗防夹）
+- ISO 26262:2018（防夹安全相关功能 ASIL B/C）
+- LIN Specification 2.2（门模块通信）
+- ISO 14229 UDS（诊断服务）
+- ISO 16750（电气环境）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  电动车窗由门模块（LIN 从节点）中的 H 桥驱动车窗电机，霍尔传感器反馈位置，实现升降与防夹。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 车窗电机 | 12 V，堵转 15-25 A | 蜗轮蜗杆减速 |
+  | 升降时间 | 3-6 s（全行程） | 前门/后门不同 |
+  | 霍尔分辨率 | 2-4 脉冲/转 | 位置与防夹 |
+  | 防夹力 | < 100 N（法规） | 反转力阈值 |
+  | 防夹响应 | < 100-200 ms | 检测到障碍到反转 |
 
-  Expert in window control for automotive body systems.
+  ## 2. 工作原理
 
+  - 手动升降：按住开关电机运转，松开停止；一键升降（Auto Up/Down）单次触发完成全行程。
+  - 位置闭环：霍尔脉冲计数确定车窗位置，实现软停止（接近端点减速）与位置记忆（记忆开度）。
+  - 防夹算法：
+    - 电流阈值法：上升时电机电流超过阈值（对应夹紧力约 60-100 N）判定夹物并反转。
+    - 纹波计数法：利用换向器纹波检测速度变化，电机堵转/减速即判夹物，灵敏度高。
+    - 力矩梯度法：检测力矩上升速率，快速识别软物（如手臂）。
+    - 多判据融合减少误反转（如低温高摩擦、密封条老化导致的电流升高）。
 
-  ## Approach
+  ## 3. 初始化与标定
 
+  - 一键升降需初始化：学习上/下限位置（堵转点），记录霍尔计数值；断电或更换电机后需重新学习。
+  - 标定参数：上升/下降电流基线、防夹阈值、软停止区长度（典型 20-50 mm）、温度补偿系数。
+  - 密封条摩擦随温度/老化变化，需自适应基线更新避免误防夹或漏防夹。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制（防夹）
 
-  2. Design solution following AUTOSAR patterns
+  - 防夹为安全相关（ASIL B/C）：电流采样冗余（H 桥内置 + 外部采样），双判据确认后反转。
+  - 反转距离：检测到夹物后反转典型 100-200 mm 释放，避免持续夹持。
+  - LIN 通信超时诊断：门模块失去 BCM 通信时退出一键升降，仅保留手动（安全降级）。
+  - 电机堵转/过载/热保护，报 DTC；连续多次防夹触发锁定一键功能，需诊断排除。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与验证
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 霍尔失效 | 位置丢失 | 诊断+初始化失败提示 |
+  | 防夹阈值漂移 | 误夹/漏夹 | 自适应基线+标定 |
+  | H 桥短路 | 电机失控 | 过流关断+DTC |
+  | 通信超时 | 一键失效 | 降级手动 |
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：防夹力测试（标准试棒/测力计，力 < 100 N 反转，符合 FMVSS 118/R21）；误触发测试（低温/密封条老化/颠簸）；初始化与位置精度测试；LIN 通信与诊断测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 防夹力须 < 100 N 并在 < 100-200 ms 内反转（FMVSS 118/R21）
+- 防夹须多判据融合，避免低温高摩擦等导致的误反转
+- 一键升降须初始化标定上下限，断电后需重新学习
+- LIN 通信超时须降级到手动升降（安全降级）
+- 电机须堵转/过载/热保护并报 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN  communication 与诊断）
+- dSPACE/NI HIL（防夹故障注入与控制验证）
+- MATLAB/Simulink（防夹算法与位置控制）
+- 测力计与标准试棒（防夹力测试）
+- 环境试验箱（低温摩擦/耐久）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
 - window-control
-- iso-26262
-- autosar
+- anti-pinch
+- auto-up
+- hall-sensor
+- h-bridge
+- lin

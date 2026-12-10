@@ -1,68 +1,89 @@
 name: headlamp-control-010
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: headlamp-control
-description: Expert skill in headlamp control focusing on lighting domain applications.
+description: 前照灯控制技术。覆盖近远光切换、自动大灯（光线传感器）、随动/高度调节（AFS 基础）、HID/LED 点亮时序、延时熄灭（伴我回家）、以及前照灯诊断与法规要求。
 use_cases:
-- LIGHTING system development
-- Headlamp Control optimization
-- Production ECU implementation
+- 近/远光切换与会车/跟车自动远光（AHB）控制
+- 自动大灯（环境光传感器）开关逻辑与迟滞
+- 前照灯高度调节（手动/自动）与载荷补偿
+- HID/LED 点亮时序与热态再启动策略
+- 延时熄灭（Home Safe/Follow Me Home）与伴我回家
+- 前照灯诊断（开路/短路/调节故障）与 DTC
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R48（照明装置安装）
+- UNECE R112（近光前照灯）
+- ISO 26262:2018（AFS/高度调节相关功能安全）
+- LIN Specification 2.2（传感器/调节执行器通信）
+- ISO 14229 UDS（诊断服务）
+- ISO 15005（人机工程）
+instructions: |
+  ## 1. 控制架构
 
-  ## Core Competencies
+  前照灯控制由 BCM/前照灯控制器集成：输入（灯光开关、环境光传感器、摄像头 AHB、车身高度传感），输出（近/远光、高度调节电机）。
 
+  | 功能 | 输入 | 输出 |
+  |---|---|---|
+  | 自动大灯 | 光照传感器 | 近光开/关 |
+  | 远光控制 | 灯光开关+摄像头 | 远光开/关 |
+  | 高度调节 | 车身高度传感器 | 电机调节角度 |
+  | 延时熄灭 | 门锁+点火状态 | 近光延时 |
 
-  Expert in headlamp control for automotive lighting systems.
+  ## 2. 工作原理
 
+  - 自动大灯：环境光传感器（挡风玻璃下方，LIN）检测照度，低于阈值（1000-2000 lux）开近光，高于阈值关；加迟滞（如开 1500 lux/关 2000 lux）防抖动；隧道/地库快速响应。
+  - 自动远光（AHB）：前摄像头检测对向/前车灯，自动在近/远光间切换（见 adaptive-lighting ADB 为更高级的分区遮光）；目标消失后延时恢复远光（典型 1-2 s）。
+  - 高度调节：根据车身高度传感器（前后轴）检测载荷变化，自动调节近光倾角（避免上扬眩目或照射不足）；手动旋钮可微调（0-3 档）。
+  - HID/LED 时序：HID 启辉需预热（数秒达全亮），热态再启动需放电；LED 即时点亮但需软启动防冲击。
+  - 延时熄灭：熄火锁车后近光保持 15-60 s（可配置），照亮回家路径（"伴我回家"）。
 
-  ## Approach
+  ## 3. 安全与诊断
 
+  - 会车/跟车未及时切远光导致眩目为安全问题：AHB 摄像头检测须及时（< 0.5-1 s），失效时默认近光（安全状态）。
+  - 高度调节执行器卡滞/传感器故障检测，报 DTC 并锁定在默认角度（避免眩目）。
+  - 前照灯开路/短路诊断（Bulb Out），仪表提示。
+  - 灯光信号 E2E（如 AHB 请求）与通信超时降级。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 光照传感器故障 | 自动大灯失效 | 降级手动+DTC |
+  | AHB 摄像头失效 | 眩目风险 | 默认近光 |
+  | 调节执行器卡滞 | 光型错误 | 检测+锁定默认 |
+  | HID 启辉失败 | 不亮 | 诊断+DTC |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 配光与高度调节测试（ECE R48/R112）。
+  - HIL 故障注入（传感器/摄像头/执行器故障）验证降级与安全状态。
+  - 功能测试：自动大灯/AHB/高度调节/延时熄灭（HIL + 整车）。
+  - 会车/跟车场景验证 AHB 切换及时性与眩目防护。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 会车/跟车须及时切换远光，AHB 失效默认近光（安全状态）
+- 高度调节故障须检测并锁定默认角度避免眩目
+- 自动大灯传感器故障须降级到手动控制
+- 前照灯配光与安装须符合 ECE R48/R112
+- 延时熄灭与灯光时序须可配置且可靠
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 配光测试系统（暗室/光度计）
+- Vector CANoe（LIN/CAN 与诊断测试）
+- dSPACE/NI HIL（前照灯逻辑与故障注入）
+- 摄像头/光照传感器标定设备
+- 封闭式试验场（会车/跟车场景）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - headlamp-control
-- iso-26262
-- autosar
+- ahb
+- auto-headlight
+- leveling
+- hid
+- ece-r48

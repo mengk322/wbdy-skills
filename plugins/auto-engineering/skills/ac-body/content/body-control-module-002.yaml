@@ -1,68 +1,93 @@
 name: body-control-module-002
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: body-control-module
-description: Expert skill in body control module focusing on body domain applications.
+description: 车身控制模块（BCM）架构与集成。覆盖中央/区域 BCM 的硬件架构、灯光/门锁/车窗/雨刮等车身负载驱动、LIN/CAN 网络通信、电源模式与休眠唤醒管理、以及车身控制的诊断与配置。
 use_cases:
-- BODY system development
-- Body Control Module optimization
-- Production ECU implementation
+- BCM 中央式与区域式（Zonal）架构选型及 I/O 资源规划
+- 车灯/门锁/车窗/雨刮等高低边负载驱动与保护设计
+- LIN 从节点（门模块/传感器）与 CAN 主干网络通信设计
+- 整车电源模式（OFF/ACC/ON/CRANK）与低功耗休眠唤醒管理
+- 车身功能配置（Variant Coding）与诊断 DTC 管理
+- BCM 软件分区（AUTOSAR SWC）与信号/诊断路由
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（车身安全相关功能 ASIL 定级）
+- ISO/SAE 21434:2021（车身网络安全，无钥匙/门锁鉴权）
+- AUTOSAR Classic 4.4（SWC/RTE/Com/Dem）
+- LIN Specification 2.2（LIN 从节点通信）
+- ISO 14229 UDS（BCM 诊断服务）
+- ISO 16750（道路车辆电气电子环境）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  BCM 作为车身域控制器，集成电源、MCU、通信收发器与功率驱动，管理分布式车身负载。
 
+  | 模块 | 典型规格 | 说明 |
+  |---|---|---|
+  | MCU | 32-bit Cortex-M4/M7，80-300 MHz | 多路 CAN/LIN，Flash 1-2 MB |
+  | 高边驱动 HSD | 每路 2-10 A | 灯/加热/电磁阀，带诊断 |
+  | 低边驱动 LSD | 每路 0.5-5 A | 继电器/电机 |
+  | 半桥/H桥 | 5-20 A | 车窗/门锁/雨刮电机 |
+  | CAN 收发器 | 2-4 路 500 kbps | 与动力/底盘域通信 |
+  | LIN 收发器 | 4-8 路 19.2 kbps | 门模块/雨量传感器 |
+  | 静态电流 | < 100-500 µA（休眠） | 满足整车暗电流要求 |
 
-  Expert in body control module for automotive body systems.
+  ## 2. 电源模式与休眠唤醒
 
+  - 电源状态机：OFF → ACC → ON → CRANK，各模式使能不同负载与通信。
+  - 休眠策略：无活动后进入低功耗，关闭多余驱动与通信，仅保留 CAN/LIN 唤醒中断与 KL30 常电监测。
+  - 唤醒源：IGN 硬线、CAN 特定报文、LIN 唤醒信号、门把手/遥控请求。
+  - 暗电流管理：休眠电流典型 < 100-500 µA，避免蓄电池亏电。
 
-  ## Approach
+  ## 3. 负载驱动与保护
 
+  - 高边驱动用于灯/加热负载，集成过流/过温/短路保护与开路诊断（通过电流采样判断负载状态）。
+  - H 桥驱动双向电机（车窗升降/门锁），带电流纹波计数与堵转检测（防夹/过载）。
+  - 感性负载（继电器/线圈）需续流与浪涌抑制，满足 ISO 16750 抛负载（Load Dump）与瞬态脉冲。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 通信架构
 
-  2. Design solution following AUTOSAR patterns
+  - CAN 主干（500 kbps）连接动力/底盘/网关，传输车速、电源状态、灯光请求；安全相关信号用 E2E 保护。
+  - LIN 子网（19.2 kbps）连接门模块、雨量/光线传感器、座椅开关，主节点轮询从节点。
+  - 无钥匙进入/门锁请求需 SecOC 鉴权（ISO/SAE 21434），防止重放攻击。
 
-  3. Implement with safety and security considerations
+  ## 5. 诊断与配置
 
-  4. Validate per ISO 26262 requirements
+  - Dem/DTC：负载开路/短路/过温、通信超时、电源异常；FiM 根据故障降级相关功能。
+  - Variant Coding：按车型配置使能/禁用功能（如是否有天窗、座椅加热），存于 EEPROM。
+  - DoIP/CAN 诊断（ISO 14229/ISO 13400）支持读写数据、例程控制与软件刷新。
 
+  ## 6. 验证
 
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 硬件在环验证负载驱动、电源模式切换与唤醒时序（dSPACE/NI HIL）。
+  - 总线一致性测试（Vector CANoe）验证 CAN/LIN 通信与诊断。
+  - EMC/环境试验（ISO 16750/CISPR 25）验证抗扰与发射。
+  - 暗电流测量与休眠唤醒寿命测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 休眠暗电流须满足整车要求（典型 < 500 µA）
+- 车身负载驱动须具过流/短路/过温保护与开路诊断
+- 安全相关信号须 E2E 保护，无钥匙/门锁请求须 SecOC 鉴权
+- 电源模式切换须避免瞬态掉电导致的误动作
+- 须满足 ISO 16750 电气环境与 EMC 要求
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（控制逻辑建模）
+- Vector CANoe/CANalyzer（CAN/LIN 通信与诊断测试）
+- dSPACE/NI HIL（负载与电源模式验证）
+- AUTOSAR 配置工具链（SWC/RTE 生成）
+- 示波器/电流探头（负载与暗电流测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
-- body-control-module
-- iso-26262
+- bcm
+- body-control
 - autosar
+- lin
+- load-driver
+- diagnostics

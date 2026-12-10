@@ -1,68 +1,111 @@
 name: brake-distribution-011
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: brake-distribution
-description: Expert skill in brake distribution focusing on chassis domain applications.
+description: 制动力分配（EBD/制动力分配）控制。覆盖前后轴理想制动力分配曲线（I 曲线）与稳定性裕度、基于轴荷转移的动态 EBD 调节、后轮先抱死抑制、载荷自适应（空载/满载/乘员分布）与制动效能/方向稳定性权衡，以及与 ABS/TCS 的协调和验证方法。
 use_cases:
-- CHASSIS system development
-- Brake Distribution optimization
-- Production ECU implementation
+- 前后轴制动力静态/动态分配曲线设计与 I 曲线/β 线匹配
+- 电子制动力分配 EBD 算法开发：基于减速度与轴荷转移的后轴压力调节
+- 后轮先抱死抑制与甩尾（Oversteer）风险抑制，保障制动方向稳定性
+- 载荷自适应：空载/满载/行李/乘员分布对分配与制动距离的影响标定
+- EBD 与 ABS 优先级协调、进入/退出时机与压力回退策略
+- 低附/对开路面的制动力分配与横摆稳定性联调
+- 台架与整车验证：制动距离、后轮抱死时序、轴荷转移测量
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，前后轴制动力分配与稳定性要求）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法，制动力分配条款）
+- ISO 26262:2018（EBD 功能安全，ASIL-B/C，后轮抱死导致失稳）
+- ISO 21448:2022（SOTIF，载荷/路面误判导致非预期分配）
+- ISO 14229-1:2020（UDS 诊断，EBD 故障与状态）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/DTC、E2E 保护）
+instructions: |
+  ## 1. 制动力分配原理
 
-  ## Core Competencies
+  制动时车辆减速产生惯性力使轴荷前移，前轴负荷增大、后轴减小。理想制动力分配曲线（I 曲线）描述前后轴同时达到附着极限的前后制动力关系。实际分配线（β 线）需保证后轮不先于前轮抱死，以避免甩尾失稳。
 
+  - 静态分配：β = F_front / F_total，乘用车通常 β ≈ 0.6-0.7（前轴偏重）。
+  - 动态轴荷：F_zf = (m·g·b + m·a_x·h) / L，F_zr = (m·g·a − m·a_x·h) / L；其中 h 为质心高，L 为轴距。
+  - EBD 本质：随减速度 a_x 动态降低后轴制动压力，使实际分配贴近 I 曲线并保持稳定性裕度。
 
-  Expert in brake distribution for automotive chassis systems.
+  ## 2. 系统实现
 
+  EBD 通常集成在 ESC/ABS 控制器内，通过后轴（或单轮）进液阀的占空比调节实现压力控制，复用轮速传感器与压力传感器，无需额外硬件。
 
-  ## Approach
+  | 输入 | 来源 | 用途 |
+  |---|---|---|
+  | 四轮轮速 | 轮速传感器 | 检测后轮滑移趋势 |
+  | 主缸压力 / 减速度 | 压力传感器 / 加速度计 | Estimate 轴荷转移 |
+  | 载荷信号 | 悬架高度传感器 / 乘员检测 | 载荷自适应 |
+  | 车速 | 轮速/参考车速 | EBD 介入/退出门限 |
 
+  ## 3. 控制策略
 
-  1. Analyze requirements against automotive standards
+  1. 前轴为主：常规制动以前轴为主，后轴按 β 基线供压。
+  2. EBD 介入：当检测到后轮滑移率超过前轮或减速度需求高（典型 a_x > 0.3-0.4g），逐步降低后轴压力（每次降幅 0.3-1 MPa）。
+  3. 载荷自适应：满载/高质心时后轴附着更大，EBD 允许更高后轴压力以提升制动效能；空载则更保守。
+  4. 稳定性裕度：后轴制动力始终保留 5-15% 的附着裕度，防止后轮先抱死。
+  5. 与 ABS 协调：ABS 介入时 EBD 让位，ABS 退出后平滑回退到 EBD 分配。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 关键参数表（设计参考区间）
 
-  3. Implement with safety and security considerations
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 静态前轴分配 β | 0.60-0.70 | 前轴偏重 |
+  | EBD 介入减速度 | 0.3-0.4g | 低减速度不介入 |
+  | 后轴压力调节步幅 | 0.3-1 MPa | 随滑移差自适应 |
+  | 后轴稳定性裕度 | 5-15% | 防甩尾 |
+  | 载荷估计精度 | ±10% | 影响分配精度 |
+  | 控制周期 | 10-20 ms | 与 ABS 环同步 |
+  | 后轮抱死判定 | 滑移率 > 20% 且持续 | 触发 EBD 减压 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与安全机制
 
+  - 后轮抱死先于前轮 → 甩尾失稳（SOTIF 危害）：EBD 需保证 any 路面后轮滑移不超阈值，故障时点亮制动警告灯。
+  - 轮速传感器失效 → 无法判断滑移，EBD 降级为固定保守分配。
+  - 载荷估计错误（高度传感器故障）→ 回退到标称载荷分配。
+  - 安全机制：轮速 plausibility、压力-减速度一致性监控、E2E 保护载荷信号；故障进入安全分配模式。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：ESC HCU 后轴压力调节精度、阀响应与分配曲线测试。
+  - 整车：不同载荷（空载/满载/单侧偏置）下 100-0 km/h 制动距离、后轮抱死时序（前轮先抱死为合格）、横摆稳定性。
+  - 低附/对开路面：验证 EBD 与 ABS 协调，无异常甩尾。
+  - 标准符合性：ECE R13-H / GB 21670 制动力分配与稳定性认证、ISO 26262 安全目标验证。
 
-  - Technical specification
+  ## 7. 载荷估计与标定流程
 
-  - Implementation (C/C++/Model)
+  精确载荷估计是 EBD 发挥效能的前提。常用方法：悬架高度传感器换算簧载质量（静态精度 ±10%）、轮速/加速度动力学观测、或车身加速度与制动压力反推。标定流程：
+  1. 空载/半载/满载/偏载工况测量前后轴荷与质心高度，建立载荷-高度 Map；
+  2. 各载荷下 100-0 km/h 制动，记录前后轮抱死时序，确保前轮先抱死；
+  3. 高附/低附/对开路面标定 EBD 介入减速度门限与后轴降压步幅；
+  4. 与 ABS 联合标定，验证 EBD→ABS 交接无压力突变（< 0.5 MPa）。
+  若载荷估计偏差 > 20%，后轴压力可能过高导致甩尾，需退化到保守分配。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 后轮不得先于前轮抱死，须保持 5-15% 稳定性裕度
+- 与 ABS/TCS/ESC 共用执行器，需明确优先级与交接逻辑
+- 载荷估计精度受传感器与标定限制，需保守设计
+- 实时性：分配控制周期 10-20 ms
+- 遵循 AUTOSAR：SWC 解耦、E2E 保护、Dem/DTC 记录
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（I 曲线建模、轴荷转移与控制策略仿真）
+- Vector CANoe/CANalyzer（总线仿真与诊断）
+- dSPACE/NI HIL（轮速/载荷故障注入）
+- ETAS INCA（β 线与 EBD 阈值标定）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC/RTE、Dem、E2E 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
+- ebd
 - brake-distribution
+- axle-load
+- vehicle-dynamics
 - iso-26262
-- autosar

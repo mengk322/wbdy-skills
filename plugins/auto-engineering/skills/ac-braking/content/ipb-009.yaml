@@ -1,68 +1,115 @@
 name: ipb-009
-version: 1.0.0
+version: 2.0.0
 category: braking
 domain: automotive
 subcategory: ipb
-description: Expert skill in ipb focusing on braking domain applications.
+description: IPB 集成式电液制动（Integrated Power Brake，如博世 IPB/Integrated Brake System）。覆盖电助力建压与 ABS/ESC 液压调制的高度集成架构、踏板解耦与模拟器、冗余电源与双 MCU 安全监控、AEB 快速建压与再生制动协同、失效时的机械/液压备份与降级，以及系统级验证。
 use_cases:
-- BRAKING system development
-- Ipb optimization
-- Production ECU implementation
+- IPB 高度集成架构设计（iBooster + ESC 一体化，减少部件与管路）
+- 集成式建压与轮端调制的控制协调（压力环 + ABS/ESC 调制）
+- 踏板解耦、模拟器特性与踏板感一致性标定
+- AEB/紧急快速建压（0→10 MPa < 150 ms）与再生制动 Blending
+- 冗余电源、双 MCU、压力/电流监控与 ASIL-D 安全机制
+- 失效备份：助力失效时机械直连主缸、单回路失效降级
+- HIL 故障注入、整车制动效能与失效降级验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，集成电液制动等效安全要求）
+- GB 21670-2008（乘用车制动系统技术要求）
+- ISO 26262:2018（IPB 功能安全，ASIL-D，FTTI 典型 10-20 ms）
+- ISO 21448:2022（SOTIF，压力控制异常导致非预期制动）
+- ISO 14229-1:2020（UDS 诊断，IPB 状态与故障）
+- AUTOSAR Classic 4.4（E2E Profile 4、SecOC、Dem、FiM）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  IPB 将电助力建压单元与 ABS/ESC 液压调制单元集成为一个总成，减少独立 ECU、管路与线束，降低重量与布置空间。踏板与轮缸解耦，踏板力由模拟器提供，建压由电机驱动主缸/活塞完成。
 
+  | 集成模块 | 功能 | 关键指标 |
+  |---|---|---|
+  | 电助力建压 | 电机 + 减速 + 主缸 | 压力 0-18 MPa |
+  | 液压调制 | 每轮进/出液阀 + 泵 | ABS/ESC 调制 |
+  | 踏板单元 | 行程/力双通道 + 模拟器 | 行程 0-120 mm |
+  | 控制电子 | 双核锁步 + 安全监控 MCU | 周期 5-10 ms |
+  | 冗余电源 | 主 12V + 备份 | 切换 < 5 ms |
 
-  Expert in ipb for automotive braking systems.
+  ## 2. 工作原理
 
+  - 建压：踏板请求 → 目标压力 → 电机驱动主缸 → 压力传感闭环 → 经调制阀到轮缸。
+  - 调制：ABS/ESC 功能复用集成的进/出液阀，对单轮进行增压/保压/减压。
+  - 解耦：踏板与主缸通过隔离阀连接；正常时解耦（模拟器供手感），失效时闭合（机械直连备份）。
+  - Blending：与再生制动协调，回收优先，液压补足；回收退出时快速补压。
 
-  ## Approach
+  ## 3. 冗余与安全
 
+  - 双 MCU：主 MCU 负责建压/调制控制，独立安全 MCU 监控压力、电流、通信与程序流。
+  - 压力冗余：主/冗余压力传感器交叉校验，指令-反馈一致性监控（偏差 > 10-15% → 降级）。
+  - 电源冗余：主电源掉电 → 备份电源维持助力/调制，保证一次安全制动。
+  - 机械备份：助力/电控完全失效 → 隔离阀闭合，踏板机械推动主缸建压。
+  - 通信：双 CAN FD + E2E Profile 4；ADAS 制动/扭矩请求经 SecOC 鉴权。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数表（设计参考区间）
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 最大系统压力 | 15-20 MPa | 紧急制动 |
+  | 快速建压 0→10 MPa | 120-180 ms | AEB 场景 |
+  | 踏板行程传感 | 0-120 mm 双通道 | 冗余 |
+  | 压力控制精度 | ±0.3 MPa | 闭环 |
+  | 控制/监控周期 | 5-10 / 10-20 ms | 实时 |
+  | 冗余电源切换 | < 5 ms | 不间断 |
+  | FTTI | 10-20 ms | ASIL-D |
+  | 集成度收益 | 部件/管路减少 20-40% | 重量/空间 |
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与降级
 
-  4. Validate per ISO 26262 requirements
+  - 助力电机/逆变器故障 → 机械备份（踏板直推主缸），驾驶员加大踏板力。
+  - 压力传感器/阀故障 → 冗余接管或屏蔽该通道；双失效 → 安全状态。
+  - 单回路泄漏 → 双回路设计保留另一回路制动力，点亮警告灯。
+  - 电源/CAN 故障 → 备份电源/通道接管；外部制动请求失效时忽略，驾驶员优先。
+  - 安全状态：危险故障 → 退出电助力，保证基础制动与 ABS（若可用）。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - 台架：集成建压响应、调制阀精度、机械备份切换、冗余电源切换时间。
+  - HIL：注入电机/压力/阀/电源/通信故障，验证降级路径、FTTI、安全状态。
+  - 整车：常规与紧急制动距离、AEB 建压时间、失效后机械备份制动效能、踏板感主观评价。
+  - 标准符合性：ISO 26262 ASIL-D（FMEDA、故障注入）、ECE R13-H / GB 21670 认证、ISO 21448 场景。
 
+  ## 7. 集成与标定流程
 
-  - Technical specification
+  IPB 高度集成，标定覆盖建压、调制、备份与整车四个层级：
+  1. 集成建压单元：电机三环参数、0→10 MPa 120-180 ms、主缸压力精度 ±0.3 MPa；
+  2. 调制单元：进/出液阀电流-压力 Map，ABS/ESC 调制复用与压力精度；
+  3. 解耦与备份：隔离阀切换逻辑，机械直连模式下踏板力-减速度关系；
+  4. 冗余：双电源切换 < 5 ms，双 MCU 监控周期 10-20 ms，安全状态验证；
+  5. 整车：制动距离、AEB 响应、踏板感主观评价、失效降级效能。
+  相比分立方案，IPB 减少 20-40% 部件与管路，但单点故障影响面更大，FMEDA 与故障注入测试更关键。
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ASIL-D：安全机制独立于主控制通道，覆盖单点与潜伏故障
+- 高度集成使失效影响面大，须确保机械/液压备份可靠
+- 实时性：建压/调制环 5-10 ms、监控 10-20 ms
+- 踏板感在电液切换与回收场景下保持一致
+- 网络安全：ADAS 请求 SecOC 鉴权、E2E 保护
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（集成建压与调制控制建模）
+- Vector CANoe/CANalyzer（E2E/SecOC 与诊断测试）
+- dSPACE/NI HIL（电机/压力/阀/电源故障注入）
+- AMESim（集成液压系统仿真）
+- ETAS INCA（建压与踏板感标定）
+- AUTOSAR 工具链（SWC/RTE、E2E、SecOC、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - braking
 - ipb
+- integrated-brake
+- electro-hydraulic
+- redundancy
+- asil-d
 - iso-26262
-- autosar

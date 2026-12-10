@@ -1,68 +1,119 @@
 name: regenerative-braking-009
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: regenerative-braking
-description: Expert skill in regenerative braking focusing on chassis domain applications.
+description: 再生制动（能量回收）控制。覆盖电机制动扭矩请求与液压制动协调（Brake Blending）、电池 SoC/温度/充电功率限制下的回收能力边界、单踏板/滑行回收模式、回收扭矩平滑与踏板感一致性、低附路面回收退出与 ABS/ESC 协同，以及能量回收效率与制动法规合规性验证。
 use_cases:
-- CHASSIS system development
-- Regenerative Braking optimization
-- Production ECU implementation
+- 再生制动扭矩请求生成与电池可接收功率（SoC/温度/电压）限制映射
+- 电机制动与液压制动的协调（串联/并联/叠加）与减速度需求分配
+- 单踏板（One-Pedal）与滑行回收（Lift-off Regen）标定及驾驶性优化
+- 回收扭矩变化率限制（Torque Ramp）与踏板感一致性、减速度平顺性
+- 低附路面/ABS 介入时的回收退出与液压接管策略
+- 电池低温/高 SoC 限制及热管理对回收能力的影响评估
+- 能量回收效率（续航贡献）、制动距离与法规合规验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，再生制动与液压制动协调要求）
+- GB 21670-2008（乘用车制动系统技术要求）
+- ISO 26262:2018（再生制动功能安全，扭矩监控与降级）
+- ISO 21448:2022（SOTIF，回收退出导致减速度突变）
+- ISO 6469 / GB/T 18385（电动汽车安全/动力性能要求）
+- AUTOSAR Classic 4.4（E2E 保护、Dem/DTC、扭矩信号安全）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  再生制动通过驱动电机工作在发电状态产生制动力矩，将动能回收为电能存入动力电池。系统涉及 VCU/HCU（制动控制器）、MCU（电机控制器）、BMS（电池管理系统）与 ESC/ABS 的协同。
 
+  信号链：踏板/减速度请求 → 制动能量管理（分配电回收 + 液压）→ 电机扭矩请求（CAN）→ MCU 执行发电 → BMS 校验可接收功率 → 实际回收扭矩反馈。
 
-  Expert in regenerative braking for automotive chassis systems.
+  | 部件 | 作用 | 关键参数 |
+  |---|---|---|
+  | 驱动电机 | 发电制动 | 峰值回收扭矩 150-350 N·m |
+  | MCU | 扭矩执行与限值 | 扭矩响应 20-100 ms |
+  | BMS | 可接收功率限制 | 由 SoC/温度/电压决定 |
+  | 制动控制器 | Blending 协调 | 分配周期 10-20 ms |
+  | ESC/ABS | 稳定性与抱死防护 | 低附时回收退出 |
 
+  ## 2. 回收能力边界
 
-  ## Approach
+  可回收扭矩受多因素限制，取各约束最小值：
 
+  - 电池可接收功率 P_chg_max：高 SoC（> 90-95%）显著下降甚至禁止回收；低温（< 0-5°C）充电受限；高温（> 45-50°C）限功率。
+  - 电机/逆变器能力：受转速与母线电压限制，低速时回收扭矩下降（典型 < 10-20 km/h 回收显著减弱）。
+  - 附着限制：低附路面回收扭矩需受限以防驱动轮抱死。
 
-  1. Analyze requirements against automotive standards
+  ## 3. 控制策略
 
-  2. Design solution following AUTOSAR patterns
+  1. 减速度需求分解：a_req 来自踏板行程/开度 → 目标总制动力 F_total = m·a_req。
+  2. 优先电回收：在电池/电机能力内优先用电机制动，剩余由液压补充（并联式叠加）。
+  3. 扭矩平滑：电机扭矩请求变化率限制（典型 1000-5000 N·m/s），避免减速度突变与顿挫。
+  4. 单踏板模式：松开油门即产生可回收减速度（0.1-0.3g），踏板深度映射减速度，支持强/弱/关多档。
+  5. 退出策略：ABS/ESC 介入、急刹、低附、电池满/过温 → 平滑退出回收（扭矩斜坡下降 0.2-0.5 s），液压无缝接管，保证减速度连续。
+  6. 停车前：低速时回收退出，由液压完成最后制动至静止，避免电机抖动。
 
-  3. Implement with safety and security considerations
+  ## 4. 关键参数表（设计参考区间）
 
-  4. Validate per ISO 26262 requirements
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 峰值回收扭矩 | 150-350 N·m | 取决于电机/减速比 |
+  | 单踏板滑行减速度 | 0.1-0.3g | 可标定多档 |
+  | 扭矩变化率限制 | 1000-5000 N·m/s | 平顺性 |
+  | 回收退出斜坡 | 0.2-0.5 s | 液压接管 |
+  | 高 SoC 回收上限 | SoC > 90-95% 禁止/受限 | 防止过充 |
+  | 低温回收限制 | < 0-5°C 显著受限 | 电池安全 |
+  | 有效回收车速 | 10-120 km/h | 低速衰减 |
+  | 能量回收效率 | 制动能量 50-70% 可回收 | 典型城市工况 |
 
+  ## 5. 失效模式与安全机制
 
-  ## Deliverables
+  - 回收扭矩未执行/超时：MCU 扭矩反馈与请求一致性监控，偏差 > 10-20% → 液压补偿并报故障。
+  - 电池无法接收（满/过温/故障）：BMS 经 CAN 上报限值，制动控制器限制回收请求；失效时完全退回液压。
+  - 低附/ABS 介入回收导致抱死：轮速滑移监测 → 立即退出回收，交 ABS 调节。
+  - 通信故障/E2E 错误：扭矩/限值信号超时 → 默认回收 = 0，全部由液压制动。
+  - 安全状态：任何不确定 → 回收退出，液压满足全部制动需求。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架/硬件在环：电机扭矩响应、BMS 限值映射、扭矩一致性监控。
+  -整车：不同 SoC/温度下的制动距离与减速度、单踏板驾驶性、低附路面回收退出。
+  - 能量：NEDC/WLTC 工况回收能量与续航贡献测量。
+  - 标准符合性：ECE R13-H / GB 21670 制动性能、ISO 26262 扭矩监控安全目标、ISO 21448 减速度突变场景。
 
-  - Implementation (C/C++/Model)
+  ## 7. 系统协同与标定流程
 
-  - Test cases and results
+  再生制动与 BMS、MCU、ESC 紧密耦合，接口需明确超时与降级。标定流程：
+  1. BMS 可接收功率 Map：不同 SoC（30/50/80/95%）与温度（−10/10/25/45°C）下回收功率边界；
+  2. 电机回收扭矩响应：20-100 ms 阶跃响应与扭矩精度（±5%）验证；
+  3. 单踏板减速度映射：松开油门减速度 0.1-0.3g 分档标定，滑行能量回收效率评估；
+  4. 退出场景：ABS 介入、低附、急刹、电池满/过温，验证减速度连续性（Δa < 0.05g）；
+  5. 能量：WLTC/NEDC 工况回收能量与续航贡献（典型 10-20% 续航提升）。
+  冬季低温回收受限时，液压制动占比上升，需评估制动距离与踏板感变化。
 
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 任何时刻总制动力须满足驾驶员减速度需求，回收退出不得造成减速度损失
+- 电池 SoC/温度/充电功率为硬约束，需实时获取 BMS 限值
+- 回收退出须平滑（扭矩斜坡 0.2-0.5 s），防止减速度突变（SOTIF）
+- 与 ABS/ESC/EPB 协同，低附/急刹时回收让位
+- 扭矩信号经 E2E 保护，防止非预期回收扭矩
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（Blending 与扭矩分配建模、效率仿真）
+- Vector CANoe/CANalyzer（扭矩/BMS 信号仿真与 E2E 测试）
+- dSPACE/NI HIL（BMS 限值、电机失效、低附场景注入）
+- ETAS INCA（单踏板与滑行回收标定）
+- AVL Concerte / 整车数据（能量回收效率分析）
+- AUTOSAR 工具链（SWC、E2E、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
 - regenerative-braking
+- energy-recovery
+- brake-blending
+- one-pedal
+- ev
 - iso-26262
-- autosar

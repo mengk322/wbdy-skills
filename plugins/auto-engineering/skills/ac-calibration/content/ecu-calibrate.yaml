@@ -1,272 +1,202 @@
 name: "ECU Calibration Skills"
-version: "1.0.0"
-description: "Comprehensive skills for ECU calibration using INCA/XCP"
-category: "calibration"
-
+version: 2.0.0
+category: calibration
+description: ECU 测量与标定（XCP/INCA/CANape）工程方法。覆盖 XCP 协议命令与 DAQ 配置、A2L 描述文件解析、工作页/参考页管理、参数扫描与优化、标定数据格式（HEX/S19/DCM/CDF）、刷写与校验及变更追溯。
+use_cases:
+- 建立 XCP on Ethernet/CAN 连接并解析 A2L 符号表
+- 配置 DAQ 列表采集毫秒级信号并做时间同步
+- 在线修改 RAM 工作页参数并观察系统响应
+- 执行参数扫描（DOE）寻找最优标定组合
+- 导出 DCM/CDF 数据集并刷写到 Flash 参考页
+- 对比不同软件版本的标定差异，防止误改
+- 标定变更的审批、日志与回滚管理
+automotive_standards:
+- ASAM XCP 1.4 / 1.6（测量与校准协议）
+- ASAM ASAP2 (A2L) 1.71（描述文件格式）
+- ISO 14229:2020（UDS 诊断与刷写服务）
+- ISO 26262:2018（安全相关标定的变更管理与验证）
+- AUTOSAR 4.4（标定参数与 SWC 接口）
 instructions: |
-  ## ECU Calibration Guide (XCP/INCA/CANape)
+  ## 1. 系统架构与接口边界
 
-  ### Overview
 
-  ECU calibration is the process of tuning software parameters in an electronic control
-  unit to achieve desired vehicle behavior. Parameters such as fuel maps, torque curves,
-  PID gains, and threshold values are adjusted using measurement and calibration (M&C)
-  tools connected via the XCP (Universal Measurement and Calibration Protocol) protocol.
+  标定系统由上位机（INCA/CANape）、A2L 数据库、XCP 驱动（Master/Slave）、ECU 中 XCP Slave 与测量/标定内存组成。DAQ 事件与任务周期绑定，工作页在 RAM、参考页在 Flash。
 
-  ### XCP Protocol Architecture
 
-  ```
-  Calibration Tool (Master)          ECU (Slave)
-  ┌──────────────────┐              ┌──────────────────┐
-  │ INCA / CANape    │  XCP on ETH  │  Application SW  │
-  │                  │◄────────────►│  + XCP Slave     │
-  │ A2L Database     │  XCP on CAN  │                  │
-  │ Parameter Editor │  XCP on USB  │  Flash / RAM     │
-  └──────────────────┘              └──────────────────┘
-  ```
+  典型信号链路：上位机 XCP 命令 → Slave 解析 → SET_MTA/DOWNLOAD 写参数 → 应用 SWC 使用新参数 → DAQ 采集响应 → 上位机显示/记录。
 
-  XCP operates in a command-response model where the master sends commands and the
-  slave responds. Key XCP commands include:
 
-  | Command | Code | Purpose |
-  |---------|------|---------|
-  | CONNECT | 0xFF | Establish connection |
-  | DISCONNECT | 0xFE | Close connection |
-  | SET_MTA | 0xF6 | Set memory transfer address |
-  | UPLOAD | 0xF5 | Read data from slave |
-  | DOWNLOAD | 0xF0 | Write data to slave |
-  | GET_DAQ_RESOLUTION_INFO | 0xD9 | Query DAQ capabilities |
-  | ALLOC_DAQ | 0xD5 | Allocate DAQ lists |
-  | START_STOP_DAQ_LIST | 0xDE | Control measurement |
+  系统通过 XCP on CAN（1~8 字节 CTO/DTO）、XCP on Ethernet（UDP/TCP）、XCP on USB；UDS 用于刷写 与整车控制器交互，供电与接地按 ECU 9~16 V；标定接口需保证掉电时工作页不误写参考页 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
-  ### A2L Database Structure
 
-  The ASAP2 (A2L) file is the central description database linking parameter names
-  to ECU memory addresses. Key A2L objects:
+  架构分层原则：
 
-  - **MEASUREMENT**: Read-only signals (RPM, temperature, pressure)
-  - **CHARACTERISTIC**: Tunable parameters (maps, curves, scalars)
-  - **COMPU_METHOD**: Conversion formulas (raw to physical values)
-  - **RECORD_LAYOUT**: Memory structure description
-  - **MOD_PAR**: Module parameters (EPK, memory segments)
 
-  A2L parsing example (physical value conversion):
-  ```
-  physical = (raw_value * factor) + offset
-  Example: Temperature = (raw * 0.1) - 40.0  [degC]
-  ```
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  ### Calibration Workflow
+  - 功能/策略层：协议层处理 XCP 命令与 DAQ，数据层管理 A2L 符号与物理值转换，管理层负责数据集与变更审计；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  1. **Connect**: Establish XCP session with target ECU
-  2. **Load A2L**: Parse the A2L database for address and type information
-  3. **Measure**: Setup DAQ lists to capture real-time signal data
-  4. **Calibrate**: Modify parameters in RAM using DOWNLOAD commands
-  5. **Validate**: Observe system response through measurements
-  6. **Flash**: Program validated calibration to non-volatile memory
-  7. **Verify**: Read back and confirm calibration integrity
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
 
-  ### DAQ Measurement Configuration
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
 
-  Data Acquisition (DAQ) enables high-speed, time-synchronized measurement:
 
-  - **DAQ List**: A collection of ODT (Object Descriptor Table) entries
-  - **ODT Entry**: Maps a specific memory address and size for capture
-  - **Event Channel**: Trigger source (e.g., 10ms task, crank angle)
-  - **Prescaler**: Reduce capture rate (every Nth event)
+  ## 2. 工作原理与关键机制
 
-  Typical DAQ rates: 1ms (engine control), 10ms (chassis), 100ms (body)
 
-  ### Parameter Types
+  XCP 采用主从命令—响应模式：CONNECT 建立会话，GET_DAQ_RESOLUTION_INFO 查询能力，ALLOC_DAQ/WRITE_DAQ 配置采集，START_STOP_DAQ_LIST 启动测量。标定参数通过 SET_MTA 设地址后 UPLOAD/DOWNLOAD 读写。A2L 中 MEASUREMENT/CHARACTERISTIC/COMPU_METHOD 定义符号、地址与物理值转换（physical = raw × factor + offset）。
 
-  - **Scalar**: Single value (e.g., idle speed setpoint = 800 RPM)
-  - **Curve**: 1D lookup table (e.g., boost pressure vs. RPM)
-  - **Map**: 2D lookup table (e.g., fuel injection vs. RPM and load)
-  - **Value Block**: Array of related values
-  - **ASCII**: String parameters (e.g., calibration version ID)
 
-  ### Calibration Data Formats
+  核心实现机制包括：DAQ List/ODT/Event Channel 配置；Prescaler 降采样；工作页/参考页切换；A2L 符号解析与 COMPU_METHOD 转换；参数扫描自动化；CRC/校验和验证；UDS 0x10/0x27/0x34/0x36/0x37 刷写流程。
 
-  | Format | Extension | Usage |
-  |--------|-----------|-------|
-  | Intel HEX | .hex | Flash programming |
-  | Motorola S-Record | .s19 | Flash programming |
-  | DCM | .dcm | ETAS calibration exchange |
-  | CDF | .cdf | CANape calibration data |
-  | PaCo | .paco | Parameter container (AUTOSAR) |
 
-  ### Safety Considerations
+  工程实施中需重点关注以下设计要点：
 
-  - Always validate parameter values against min/max limits from A2L
-  - Use write protection for safety-critical parameters (ASIL-rated)
-  - Implement calibration access levels (read-only, limited write, full write)
-  - Log all calibration changes with timestamp, user, old/new values
-  - Perform regression testing after calibration changes
-  - Keep backup of original calibration before modifications
 
-  ### Best Practices
+  - 标定前必须验证 A2L 与 ECU 软件版本（EPK）匹配，否则地址错位会写入错误参数
 
-  - Use working page (RAM) for online tuning, reference page (Flash) as baseline
-  - Group related parameters in calibration datasets for version control
-  - Use parameter sweep automation for systematic optimization
-  - Document calibration rationale (why a value was chosen, not just what)
-  - Compare calibration datasets between SW versions to detect unintended changes
-  - Validate measurement system accuracy (sensor scaling, sample rate) before tuning
-  - Use XCP on Ethernet for high-bandwidth DAQ; CAN for simple parameter access
+  - 工作页修改仅存 RAM，掉电丢失；确认后才写入参考页/刷写
 
-skills:
-  - id: "xcp-connect-ecu"
-    name: "Connect to ECU via XCP"
-    description: "Establish XCP connection for calibration"
-    tags: ["xcp", "calibration", "connection"]
-    implementation: |
-      Connect to ECU using XCP protocol:
-      1. Initialize OpenXCP adapter
-      2. Configure transport (Ethernet/CAN/FlexRay)
-      3. Send CONNECT command with mode
-      4. Parse slave response (MAX_CTO, MAX_DTO)
-      5. Verify resource availability
-      6. Setup DAQ configuration if needed
-      7. Handle connection timeout and retry
+  - DAQ 事件通道须与任务周期对齐，采样率超过总线带宽会导致丢帧
 
-      Example:
-      ```python
-      from tools.adapters.calibration.openxcp_adapter import OpenXCPAdapter
+  - 安全相关参数需要写权限保护与变更审批，禁止现场随意修改
 
-      adapter = OpenXCPAdapter()
-      success = adapter.connect("192.168.1.10", port=5555)
-      ```
+  - 刷写后必须读回校验和并做功能回归，防止数据集与代码不匹配
 
-  - id: "read-calibration-parameter"
-    name: "Read Calibration Parameter"
-    description: "Read parameter value from ECU memory"
-    tags: ["calibration", "read", "parameter"]
-    implementation: |
-      Read calibration parameter:
-      1. Load A2L database for address mapping
-      2. Lookup parameter address and type
-      3. Use XCP SET_MTA to set address
-      4. Send UPLOAD command for data
-      5. Parse response and convert to physical value
-      6. Apply scaling factor and offset
-      7. Validate against min/max limits
 
-  - id: "write-calibration-parameter"
-    name: "Write Calibration Parameter"
-    description: "Modify parameter value in ECU RAM"
-    tags: ["calibration", "write", "parameter"]
-    implementation: |
-      Write calibration parameter:
-      1. Validate new value against constraints
-      2. Convert physical to raw value
-      3. Use XCP SET_MTA to set address
-      4. Send DOWNLOAD command with data
-      5. Verify write success
-      6. Read back for confirmation
-      7. Log calibration change
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
 
-  - id: "calibration-parameter-sweep"
-    name: "Parameter Sweep Test"
-    description: "Automated parameter variation testing"
-    tags: ["calibration", "automation", "testing"]
-    implementation: |
-      Perform parameter sweep:
-      1. Define parameter and value range
-      2. Setup measurement signals (DAQ)
-      3. For each value in sweep range:
-         - Write parameter value
-         - Wait for settling time
-         - Record measurement data
-         - Check for anomalies
-      4. Analyze results and find optimal value
-      5. Generate calibration report
 
-  - id: "flash-calibration-to-ecu"
-    name: "Flash Calibration Data"
-    description: "Program calibration to non-volatile memory"
-    tags: ["calibration", "flash", "programming"]
-    implementation: |
-      Flash calibration to ECU:
-      1. Export calibration dataset (HEX/S19)
-      2. Verify calibration checksum
-      3. Enter programming session (UDS 0x10 02)
-      4. Unlock security access (UDS 0x27)
-      5. Erase flash sector (UDS 0x31)
-      6. Download calibration (UDS 0x34/0x36)
-      7. Verify programming (UDS 0x37)
-      8. Reset ECU and verify
+  ## 3. 关键参数区间（设计参考）
 
-  - id: "a2l-database-parse"
-    name: "Parse A2L Database"
-    description: "Extract measurement and calibration objects from A2L"
-    tags: ["a2l", "database", "parsing"]
-    implementation: |
-      Parse ASAP2 (A2L) database:
-      1. Read A2L file structure
-      2. Extract MEASUREMENT objects
-      3. Extract CHARACTERISTIC objects
-      4. Parse ADDRESS and DEPOSIT info
-      5. Extract COMPU_METHOD for conversion
-      6. Build symbol table for lookup
-      7. Validate database consistency
 
-  - id: "daq-measurement-setup"
-    name: "Setup DAQ Measurement"
-    description: "Configure data acquisition for signals"
-    tags: ["daq", "measurement", "xcp"]
-    implementation: |
-      Setup XCP DAQ measurement:
-      1. Query DAQ capabilities (GET_DAQ_RESOLUTION_INFO)
-      2. Allocate DAQ lists (ALLOC_DAQ)
-      3. Allocate ODT entries (ALLOC_ODT_ENTRY)
-      4. Configure signal addresses (WRITE_DAQ)
-      5. Set DAQ list mode and priority
-      6. Start measurement (START_STOP_DAQ_LIST)
-      7. Process incoming DAQ packets
+  | 参数 | 典型值 | 说明 |
 
-  - id: "calibration-dataset-compare"
-    name: "Compare Calibration Datasets"
-    description: "Diff two calibration sets and highlight changes"
-    tags: ["calibration", "compare", "analysis"]
-    implementation: |
-      Compare calibration datasets:
-      1. Load baseline calibration
-      2. Load target calibration
-      3. Find common parameters
-      4. Calculate value differences
-      5. Highlight significant changes
-      6. Generate comparison report
-      7. Export delta calibration
+  |---|---|---|
 
-  - id: "adaptive-cruise-control-calibration"
-    name: "Calibrate Adaptive Cruise Control"
-    description: "Domain-specific ACC calibration workflow"
-    tags: ["calibration", "acc", "adas"]
-    implementation: |
-      Calibrate ACC function:
-      1. Load ACC calibration parameters
-      2. Configure following distance thresholds
-      3. Tune acceleration/deceleration curves
-      4. Calibrate radar detection limits
-      5. Test various traffic scenarios
-      6. Optimize comfort vs. safety trade-off
-      7. Validate against requirements
+  | XCP on CAN 波特率 | 500 kbps~2 Mbps | CAN FD 更高 |
 
-  - id: "engine-torque-model-calibration"
-    name: "Calibrate Engine Torque Model"
-    description: "Calibrate torque maps and limiters"
-    tags: ["calibration", "engine", "powertrain"]
-    implementation: |
-      Calibrate engine torque model:
-      1. Load torque characteristic maps
-      2. Calibrate base torque vs. RPM
-      3. Tune load-dependent correction factors
-      4. Calibrate temperature compensation
-      5. Configure torque limiters (overboost, cat temp)
-      6. Validate on dynamometer
-      7. Optimize for fuel efficiency
+  | XCP on Ethernet | 100/1000 Mbps | 高带宽 DAQ |
 
+  | DAQ 采样率 | 1 ms~100 ms | 按事件通道 |
+
+  | CTO/DTO 大小 | 8~512 字节 | CAN vs ETH |
+
+  | A2L 版本 | 1.71/1.75 | 与工具兼容 |
+
+  | 参数扫描步数 | 10~1000 | DOE 覆盖 |
+
+  | 工作页 RAM | 数 KB~数 MB | 按参数量 |
+
+  | 刷写时间 | 10 s~5 min | 按数据集大小 |
+
+  | 校验和算法 | CRC32/CRC16 | 刷写完整性 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  标定参数直接影响动力/底盘行为，错误值可能导致危险（如扭矩限值过大、阈值失效）。安全相关参数须设置 A2L 上下限、写保护与权限分级；任何标定变更必须完成影响分析与回归验证，禁止绕过流程直接刷写。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 参数越界或校验失败时拒绝写入并保持原值，记录变更失败日志，ECU 维持已验证标定 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：A2L 与 EPK 不匹配导致地址错位；DAQ 过载导致数据丢失；工作页未同步导致刷写丢失变更；刷写中断导致 ECU 变砖；参数越界导致功能异常。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | 地址错位 | A2L/软件版本不匹配 | EPK 校验 + 符号地址检查 | 断开连接并提示版本错误 |
+
+  | 刷写中断 | 掉电/通信故障 | 校验和 + 回滚分区 | 恢复上一有效数据集并报 DTC |
+
+  | 参数越界 | 手工输入错误 | A2L 上下限检查 | 拒绝写入并记录 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  XCP Slave 作为 AUTOSAR SWC/CDD 集成，与 Dem/Dcm 协作；UDS 0x27 安全访问后才能进入编程会话。A2L 文件由工具链从 SWC 描述生成，与代码版本一起发布。标定数据集（DCM/CDF/PaCo）纳入配置管理，所有变更有审批单与差异报告。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  XCP 连接与命令一致性测试；A2L 符号与地址校验；DAQ 吞吐与丢帧测试；参数越界与写保护测试；刷写中断与恢复测试（含掉电）；整车回归验证标定变更后性能/安全指标。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 注入 XCP 错误地址、越界参数与刷写中断，验证拒绝写入、回滚与 ECU 可恢复性；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：实车完成标定变更回归，确认参数生效、无越界写入、刷写后校验和一致且安全指标不退化；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ASAM XCP 1.4 / 1.6（测量与校准协议） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  标定工作页与参考页的分离是安全底线：调参阶段所有修改仅作用于 RAM，整车验证通过后再批量写入数据集并刷写。参数扫描（DOE）应尽量在台架/HIL 完成，避免整车大量试错。标定数据集需与软件版本、A2L、EPK 三者绑定，形成唯一可追溯组合。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
+constraints:
+- A2L/EPK/软件版本必须一致，否则禁止标定
+- 安全参数须写保护与权限分级
+- 工作页修改不得直接进 Flash，需审批与刷写流程
+- 参数越界拒绝写入并记录日志
+- 刷写后必须校验和与功能回归
+tools_required:
+- ETAS INCA / Vector CANape（标定与测量）
+- ASAM XCP 驱动（CAN/Ethernet）
+- A2L 工具链（符号生成与校验）
+- UDS 刷写工具（0x10/0x27/0x34/0x36/0x37）
+- dSPACE HIL（标定验证与故障注入）
 metadata:
-  tools: ["INCA", "OpenXCP", "CANape"]
-  protocols: ["XCP_on_ETH", "XCP_on_CAN", "XCP_on_USB"]
-  file_formats: ["A2L", "HEX", "S19", "DCM"]
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
+  maturity: production
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
+tags:
+- automotive
+- calibration
+- xcp
+- a2l
+- inca
+- uds
+- iso-26262

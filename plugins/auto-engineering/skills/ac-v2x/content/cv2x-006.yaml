@@ -1,68 +1,93 @@
 name: cv2x-006
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: cv2x
-description: Expert skill in cv2x focusing on v2x domain applications.
+description: C-V2X（蜂窝车联网）技术。覆盖 PC5 直连与 Uu 蜂窝通信、NR-V2X/PC5 空口、LTE-V2X 资源分配（Mode 3/4）、消息集（BSM/CAM/SPAT/MAP）、PC5 与 Uu 协同、以及安全证书与身份认证体系。
 use_cases:
-- V2X system development
-- Cv2X optimization
-- Production ECU implementation
+- C-V2X PC5 直连与 Uu 网络接口的架构与场景分工
+- LTE-V2X/5G NR-V2X 物理层与资源分配（Mode 3/4）设计
+- BSM/CAM/RSI/MAP 消息集编码与发送频率配置
+- PC5 拥塞控制（CBR/CRL）与信道资源管理
+- C-ITS 安全体系（ Pseudonym 证书/鉴权）与 UNECE R155 合规
+- PC5 与 Uu 协同（Sensor Fusion / 中继）与测试验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- 3GPP TS 23.285（V2X 业务架构）
+- 3GPP TS 36.885 / 38.885（LTE-V2X / NR-V2X 物理层）
+- ETSI TS 102 637（ITS G5 / Decentralized Environmental Messages）
+- ISO/SAE 21434:2021（网络安全）
+- UNECE R155（CSMS 网络安全管理）
+- IEEE 1609.2/1603（安全与 WSA，与 DSRC 对比）
+instructions: |
+  ## 1. 技术架构
 
-  ## Core Competencies
+  C-V2X 基于 3GPP LTE/5G，含 PC5（直连）与 Uu（蜂窝）两种接口：
 
+  | 接口 | 频段/技术 | 典型范围 | 用途 |
+  |---|---|---|---|
+  | PC5（LTE-V2X） | 5.9 GHz，10/20 MHz | 300-1000 m | 直连安全消息 |
+  | PC5（NR-V2X） | 5.9 GHz，更灵活 Numerology | 更远/更低时延 | 高级 V2X |
+  | Uu | 运营商蜂窝 | 广域 | 云端/远距信息 |
 
-  Expert in cv2x for automotive v2x systems.
+  - 资源分配 Mode 3：网络调度（覆盖内）；Mode 4：UE 自主感知预留（覆盖外），基于 Sensing + SPS（半持续调度）。
 
+  ## 2. 协议栈与消息集
 
-  ## Approach
+  - 物理层/MAC：SC-FDMA，子帧 1 ms，资源池按 CBR 动态调整。
+  - 网络/传输层：IPv6 + UDP，GeoNetworking（ETSI）或 BTP。
+  - 应用层消息：
+    - BSM/CAM（基本安全消息）：位置/速度/航向/加速度，发送 10 Hz。
+    - MAP/SPAT：路口地图与信号灯相位（RSU 广播，1-10 Hz）。
+    - RSI/RSM：路侧信息与感知目标。
+  - 消息大小典型 300-800 字节，PC5 发送周期 100 ms（安全类）。
 
+  ## 3. 拥塞控制与资源
 
-  1. Analyze requirements against automotive standards
+  - CBR（Channel Busy Ratio）监测信道占用，超过阈值（如 0.6-0.7）降低发送功率/频率/Modulation 阶数。
+  - 资源预留：SPS 周期 20-1000 ms，避免碰撞；Mode 4 通过感知选择空闲资源。
+  - 典型时延要求：安全消息端到端 < 100 ms，可靠性 > 90-99%。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 安全体系
 
-  3. Implement with safety and security considerations
+  - 使用 Pseudonym 证书（假名）周期性更换（如 5-10 min）保护隐私。
+  - 消息签名（ECDSA）与验签，证书由 PKI 分发；符合 IEEE 1609.2 / ETSI 安全标准。
+  - 符合 ISO/SAE 21434 与 UNECE R155 CSMS，V2X 安全凭证管理与 OTA 更新。
+  - 防重放：时间戳 + 序列号。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与验证
 
+  | 失效模式 | 影响 | 对策 |
+  |---|---|---|
+  | 信道拥塞 | 消息丢失 | CBR 拥塞控制 |
+  | 证书过期 | 消息被拒 | 证书管理/更新 |
+  | GNSS 失锁 | 位置错误 | 融合惯导 |
+  | 覆盖盲区 | Uu 中断 | PC5 直连兜底 |
 
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：一致性测试（3GPP/ETSI 协议）、外场测试（覆盖/时延/丢包）、渗透测试（伪造/重放消息）、HIL 仿真（多车场景）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 安全消息 PC5 时延须 < 100 ms，可靠性 > 90-99%
+- CBR 拥塞控制须在信道繁忙时动态调整发送策略
+- 消息须签名鉴权并使用假名证书保护隐私（R155/21434）
+- PC5 须在覆盖外可用（Mode 4 自主资源分配）
+- GNSS 失锁须有惯导等融合定位兜底
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2X 仿真与一致性测试）
+- 3GPP/ETSI 协议一致性测试系统
+- Keysight/R&S 射频综测仪（PC5 空口测试）
+- NS-3/VEINS（网络仿真）
+- 外场测试车与 RSU 设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - cv2x
-- iso-26262
-- autosar
+- pc5
+- lte-v2x
+- nr-v2x
+- 3gpp
+- security

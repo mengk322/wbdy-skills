@@ -1,68 +1,116 @@
 name: brake-by-wire-005
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: brake-by-wire
-description: Expert skill in brake by wire focusing on chassis domain applications.
+description: 线控制动（Brake-by-Wire）系统架构与安全冗余设计。覆盖 EHB（电液制动）与 EMB（机电制动）两条技术路线、踏板行程/力传感器冗余、踏板模拟器、电助力建压执行机构、双电源与双通信冗余、ASIL-D 安全机制与故障降级（降级到备份液压回路），以及 AP/ADAS 冗余制动通路。
 use_cases:
-- CHASSIS system development
-- Brake By Wire optimization
-- Production ECU implementation
+- EHB/EMB 技术路线选型与系统架构设计（踏板解耦、建压执行器、备份回路）
+- 踏板行程/力双通道冗余传感器与踏板模拟器（弹簧/液压式）特性标定
+- 电助力器（iBooster 类）建压控制与制动踏板解耦手感调校
+- 双电源（12V 主+备份）、双 CAN/CAN FD、双 MCU 冗余架构设计
+- ASIL-D 安全机制：扭矩/压力监控、独立关断、安全状态与 FTTI 设计
+- L3/L4 自动驾驶冗余制动通路（Main + Redundant Brake）设计与仲裁
+- HIL 故障注入（电源掉电、传感器失效、通信中断）与降级验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，线控制动等效安全要求）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法）
+- ISO 26262:2018（线控制动功能安全，ASIL-D，FTTI 典型 10-20 ms）
+- ISO 21448:2022（SOTIF，踏板传感器退化导致非预期制动）
+- ISO 21434:2021（网络安全，制动请求需 SecOC 鉴权）
+- AUTOSAR Classic/Adaptive（E2E Profile 4/11、SecOC、Dem、FiM）
+instructions: |
+  ## 1. 技术路线
 
-  ## Core Competencies
+  线控制动解除踏板与轮缸的机械/液压直连，用电信号传递制动意图。分两条路线：
 
+  | 路线 | 执行方式 | 建压 | 备份 | 典型应用 |
+  |---|---|---|---|---|
+  | EHB（电液） | 电机驱动主缸/柱塞建压 + 液压管路 | 保留液压 | 电磁/机械备份回路 | 量产主流（iBooster、IPB、MK C1） |
+  | EMB（机电） | 轮边电机直接夹紧制动钳 | 纯电，无液压 | 独立轮边备份执行器 | 前沿/无人驾驶，量产少 |
 
-  Expert in brake by wire for automotive chassis systems.
+  EHB 因保留了成熟的液压执行与成熟的备份方案，为当前量产主流；EMB 响应更快、更易于集成，但备份与失效安全难度高。
 
+  ## 2. 系统架构
 
-  ## Approach
+  信号链：踏板传感器 → 制动请求解析 → 踏板模拟器（提供手感）→ 电助力建压 → 液压调制（ABS/ESC）→ 轮缸。
 
+  - 踏板解耦：正常工况下踏板与轮缸解耦，踏板力由模拟器提供（弹簧+阻尼+液压），制动力由电机建压产生。
+  - 备份模式：电控失效时，通过隔离阀切换，踏板机械力直接推动主缸建压（EHB 典型保留此路）。
+  - 建压执行器：无刷电机 + 减速机构 + 主缸活塞，或电机驱动高压蓄能器 + 比例阀。
 
-  1. Analyze requirements against automotive standards
+  ## 3. 冗余与安全架构
 
-  2. Design solution following AUTOSAR patterns
+  - 传感器冗余：踏板行程/力双通道（不同原理，如霍尔+电感），独立 ADC 与供电，做 plausibility 一致性检查，偏差 > 10-15% 触发降级。
+  - 控制器冗余：双核锁步主 MCU + 独立安全监控 MCU（或 lockstep 核），独立时钟与电源域。
+  - 电源冗余：主 12V + 备份电源（独立 DC/DC 或超级电容），掉电时维持 ≥ 一次完整制动。
+  - 通信冗余：双 CAN FD 通道 + E2E Profile 4（Counter+CRC+Timeout）；ADAS 制动请求经 SecOC 鉴权。
+  - 安全状态：检测危险故障 → 独立硬件路径切断助力 → 切换到备份液压制动（机械直连）。
 
-  3. Implement with safety and security considerations
+  ## 4. 关键参数表（设计参考区间）
 
-  4. Validate per ISO 26262 requirements
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 踏板行程传感器量程 | 0-120 mm 或 0-100% | 双通道冗余 |
+  | 建压响应时间 | 120-200 ms（0→10 MPa） | AEB 要求快速建压 |
+  | 最大系统压力 | 15-20 MPa | 常规制动 < 12 MPa |
+  | 电源冗余切换 | < 5 ms | 保证不间断建压 |
+  | 安全监控周期 | 10-20 ms | 压力/扭矩一致性 |
+  | FTTI | 10-20 ms | ASIL-D 安全目标 |
+  | 制动减速度能力 | 最高 1.0-1.2g | 含 ABS 调节 |
 
+  ## 5. 失效模式与降级
 
-  ## Deliverables
+  - 踏板传感器单通道故障 → 单通道降级（限幅），维持制动；双通道失效 → 依赖备份机械通路。
+  - 建压电机/逆变器故障 → 关闭助力，切备份回路，驾驶员加大踏板力。
+  - 主电源掉电 → 备份电源接管，保证一次安全停车。
+  - 通信中断/E2E 错误 → 忽略外部制动请求（ADAS），维持驾驶员制动优先。
+  - 网络安全：伪造制动请求 → SecOC 鉴权 +  Messages 计数器防重放。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：建压响应（0→10 MPa 上升时间）、模拟器力-行程曲线、传感器冗余诊断覆盖率。
+  - HIL：注入电源掉电、传感器漂移/失效、CAN 中断、E2E 错误，验证降级路径与 FTTI。
+  - 整车：常规制动距离、AEB 触发建压时间、失效状态下驾驶员接管制动效能。
+  - 标准符合性：ISO 26262 ASIL-D 安全目标与 FMEDA、ECE R13-H 型式认证、ISO 21448 SOTIF 场景验证。
 
-  - Implementation (C/C++/Model)
+  ## 7. 架构权衡与 ADAS 冗余制动
 
-  - Test cases and results
+  L3/L4 自动驾驶要求制动系统具备失效-可操作（fail-operational）能力，主流方案为主制动 + 独立冗余制动双通路：
+  | 通路 | 主制动 | 冗余制动 |
+  |---|---|---|
+  | 建压 | 主电助力器 | 独立电机/液压单元 |
+  | 供电 | 主 12V | 独立备份电源 |
+  | 控制 | 主 MCU | 独立安全 MCU |
+  | 通信 | 主 CAN FD | 冗余 CAN FD |
+  冗余通路须能在主通路失效后 300-500 ms 内接管并达到 ≥ 0.5g 减速度。标定重点：双通路仲裁、建压同步、踏板模拟器与驾驶员接管的平顺交接，以及 AEB 场景下的最短建压时间。
 
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ASIL-D：安全机制独立于主控制通道，须覆盖单点与潜伏故障
+- 失效-可操作（fail-operational）或失效-安全（fail-safe）须明确定义并验证
+- 实时性：建压环 5-10 ms，安全监控 10-20 ms，电源切换 < 5 ms
+- 冗余传感器/电源/通信增加成本与布置复杂度，需在架构中权衡
+- 网络安全：制动请求 SecOC 鉴权，防重放与篡改
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（制动控制与安全监控建模）
+- Vector CANoe/CANalyzer（总线仿真、E2E/SecOC 测试）
+- dSPACE/NI HIL（电源/传感器/通信故障注入）
+- ETAS INCA（踏板感与建压参数标定）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC、RTE、E2E、SecOC、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
 - brake-by-wire
+- ehb
+- emb
+- redundancy
 - iso-26262
-- autosar
+- asil-d
+- functional-safety

@@ -1,68 +1,129 @@
 name: battery-management-002
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: battery-management
-description: Expert skill in battery management focusing on powertrain domain applications.
+description: 动力电池管理系统（BMS）架构与核心算法。覆盖主从式采样拓扑、SOC/SOH/SOP 估计、单体均衡、热失控预警、高压安全（接触器/绝缘监测/互锁）与 ISO 26262 功能安全机制，适用于纯电与插混动力电池包。
 use_cases:
-- POWERTRAIN system development
-- Battery Management optimization
-- Production ECU implementation
+- 48V/400V/800V 电池包的主从板采样拓扑与线束架构设计
+- 基于安时积分+OCV 校正+EKF 的 SOC 高精度估计与低温补偿
+- SOH 衰减评估（容量衰减与内阻增长双维度）及剩余寿命预测
+- 被动/主动均衡策略设计、均衡阈值与热平衡约束标定
+- 热失控早期预警（温升速率/压差/气体传感）与热事件上报
+- 高压接触器粘连检测、绝缘监测、HVIL 互锁与紧急断电序列
+- BMS 与 VCU/充电机/OBC 的 CAN 通信、E2E 保护与故障诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（BMS 安全目标 ASIL-C/D，过充/过放/过热监控）
+- GB/T 31485:2015（电动汽车用动力蓄电池安全要求及试验方法）
+- GB/T 31467.3:2015（电池包振动、冲击、跌落等机械安全测试）
+- UN R100（电动车辆动力电池整车安全法规要求）
+- ISO 12405-4:2018（电驱动车辆电池组测试规范）
+- ISO 14229-1:2020（UDS 诊断服务，BMS DTC 与数据流读取）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  BMS 通常采用"主板（BCU）+ 从板（BMU/CSC）+ 高压控制板"的分层架构：
 
+  | 层级 | 主要器件 | 功能 | 典型通道数 |
+  |---|---|---|---|
+  | 从板 CSC | 电池监控 IC（如 LTC681x/ISL942xx） | 单体电压、模组温度、被动均衡 | 8-18 节/片 |
+  | 主控 BCU | MCU（Lockstep 或双核） | SOC/SOH 算法、均衡决策、高压控制、诊断 | 1 主 1 监控 |
+  | 高压板 | 接触器驱动、电流传感器、绝缘监测、HVIL | 预充、主正/主负/充电接触器控制、漏电检测 | 3-4 路接触器 |
 
-  Expert in battery management for automotive powertrain systems.
+  采样链路：单体电压经 ADC（典型 16-24 bit，同步采样）→ 从板 CRC 打包 → 菊花链/ISO SPI 或 CAN FD 上传 → 主控校验。电流采样使用霍尔或分流器，精度典型 ±0.5% FS。
 
+  ## 2. 核心状态估计
 
-  ## Approach
+  ### 2.1 SOC 估计
+  - 安时积分：SOC(k) = SOC(k-1) - η·I·Δt/Q_nom；依赖电流传感器零漂标定，积分误差随时间累积。
+  - OCV 校正：静置（典型 > 30 min）或低电流工况下查 OCV-SOC 曲线校正；磷酸铁锂曲线平坦，需结合滞回模型。
+  - EKF/UKF：以二阶 RC 等效电路模型（R0 + R1//C1 + R2//C2）为状态空间，联合估计 SOC 与端电压，低温（-20 ℃）误差可控制在 5% 以内。
+  - 满充/满放锚点：接近截止电压时强制修正 SOC 至参考值，避免累计漂移。
 
+  ### 2.2 SOH 与 SOP
+  - SOH_cap = Q_aged/Q_nom，通过满充容量或区间容量增量法（ICA/dV/dQ）辨识。
+  - SOH_res 基于内阻增长（典型寿命末期内阻增至初始 1.5-2 倍），用于功率限幅。
+  - SOP：依据单体最高/最低电压、温度与允许电流查表得到充放电功率上限，输出给 VCU 与能量回收系统。
 
-  1. Analyze requirements against automotive standards
+  ## 3. 均衡管理
 
-  2. Design solution following AUTOSAR patterns
+  | 类型 | 均衡电流 | 适用 | 特点 |
+  |---|---|---|---|
+  | 被动均衡 | 30-200 mA | 小容量/成本敏感包 | 电阻泄放，简单但有热损耗 |
+  | 主动均衡 | 0.5-5 A | 大容量/长寿命包 | 电容/变压器/电感转移能量，成本高 |
 
-  3. Implement with safety and security considerations
+  - 触发条件：单体压差 > 20-50 mV 且 SOC > 80%（或静置工况）才开启，避免高 SOC 充电时过充风险。
+  - 均衡必须与温度约束联动：电芯温度 > 45 ℃ 时禁止均衡。
 
-  4. Validate per ISO 26262 requirements
+  ## 4. 热管理与安全
 
+  - 温度采样点：每个模组至少 2-4 个 NTC，覆盖电芯极柱与汇流排热点；采样周期 100 ms - 1 s。
+  - 热失控预警：温升速率 > 1-2 ℃/min 且持续、单体压差异常、气体/压力传感器突变，多级报警（预警 → 限功率 → 断高压 → 热事件上报）。
+  - 高压安全序列：上电先闭合主负 → 预充接触器（预充电阻典型 100-500 Ω，预充至母线电压 95% 以上）→ 闭合主正 → 断开预充；下电先断主正再断主负。
+  - 绝缘监测：直流绝缘电阻阈值典型 100 Ω/V（500 V 系统即 50 kΩ）报警；HVIL 断开 10 ms 内切断接触器。
+  - 接触器粘连检测：断开状态下检测接触器两端电压，异常时禁止再次上电并上报 DTC。
 
-  ## Deliverables
+  ## 5. 功能安全与诊断（ISO 26262）
 
+  - 安全目标：防止过充、过放、过流、过热导致热失控，典型 ASIL-C/D；FTTI 依据热扩散时间设定（典型 100-500 ms 级）。
+  - 独立监控通道：监控 MCU 或 lockstep 核独立计算电压/电流/温度阈值，与主算法比较，不一致进入安全状态（断开接触器）。
+  - 传感器 plausibility：单体电压与包压一致性（ΣU_cell ≈ U_pack）、电流传感器双量程交叉校验。
+  - E2E 保护：从板到主板菊花链通信 CRC + 计数器；VCU 扭矩/功率请求经 E2E Profile 4 保护。
+  - Dem/DTC：过压/欠压/过温/欠温/过流/绝缘故障/通信丢失/接触器故障；FiM 按故障等级屏蔽快充或限功率。
 
-  - Technical specification
+  ## 6. 验证方法
 
-  - Implementation (C/C++/Model)
+  - 台架：充放电工况循环验证 SOC 精度（典型常温 ≤ 3%，低温 ≤ 5%）、均衡收敛时间、预充时序。
+  - HIL：注入单体过压、温度跳变、CAN 信号丢失、接触器粘连，验证安全状态转换及 FTTI。
+  - 环境试验：GB/T 31485 过充/过放/短路/挤压/针刺；GB/T 31467.3 振动冲击；高低温湿热循环。
+  - 整车标定：不同温度/aging 状态下的功率限幅与再生制动能量回收边界。
 
-  - Test cases and results
+  ## 7. 典型参数区间（供设计参考）
 
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 单体电压范围 | 2.5-4.2 V（三元）/ 2.0-3.65 V（LFP） | 截止阈值按化学体系标定 |
+  | 电压采样精度 | ±5-10 mV | 影响均衡与过充判断 |
+  | 电流传感器精度 | ±0.5% FS | 霍尔/分流器 |
+  | SOC 精度 | 常温 ≤ 3%，低温 ≤ 5% | 全寿命周期 |
+  | 均衡电流 | 30-200 mA（被动）/ 0.5-5 A（主动） | 与热约束联动 |
+  | 采样周期 | 100 ms - 1 s | 电压/温度 |
+  | 绝缘电阻报警阈值 | 100 Ω/V | 500 V 系统 ≈ 50 kΩ |
+  | 预充时间 | 0.5-3 s | 至母线电压 95% 以上 |
+  ## 8. 实现与集成要点
+  - 从板通信：菊花链（isoSPI）需做链路断开诊断，单板失联时按模组级隔离处理；CAN FD 从板需配置报文超时与计数器。
+  - ADC 同步采样：电压采样窗口与均衡开关错开（典型错开 1-5 ms），避免均衡电流引起的测量偏差。
+  - SOC 算法调度：安时积分 10-20 ms 周期，EKF 迭代 50-100 ms，OCV 校正仅在静置判据满足时执行，避免动态工况误校正。
+  - 温度模型：电芯核心温度由表面 NTC + 热网络估算，用于 SOP 与热失控判据，避免仅依赖表面温度导致响应滞后。
+  - 预充回路：预充电阻功率按重复上电次数校核，预充失败（超时未达 95% 母线电压）禁止闭合主正并报 DTC。
+  - 故障记录：热事件触发后冻结前后 10-30 s 的单体电压/温度/电流数据，用于事故分析与溯源。
+  - 整车接口：SOP 与 SOC 经 CAN 发送给 VCU，充电需求发送给 OBC/充电机；所有安全相关信号带 E2E 计数器与 CRC。
+  - 台架验收：SOC 精度、均衡收敛、预充时序、绝缘检测、接触器粘连检测、过温降级逐项验证并留测试报告。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ISO 26262 ASIL-C/D：过充/过放/热失控监控须独立于主算法通道
+- SOC 精度全温全寿命满足 ≤ 3%（常温）/ ≤ 5%（低温）
+- 高压安全：接触器序列与绝缘监测须在 HVIL 触发后 10 ms 内响应
+- 采样同步性：单体电压采样同步性误差 < 1 ms，避免动态工况误判
+- 通信：从板链路需 CRC + 计数器，整车 CAN 信号需 E2E 保护
+- 热约束：均衡与快充在高温下必须降额或禁止
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（等效电路建模与 EKF 算法开发）
+- dSPACE/NI HIL（BMS 故障注入与时序验证）
+- Vector CANoe/CANalyzer（CAN 通信与 UDS 诊断测试）
+- LTC681x/ISL942xx 评估套件（从板采样验证）
+- Polyspace/Klocwork（安全相关代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - battery-management
+- bms
+- soc-estimation
 - iso-26262
-- autosar
+- functional-safety
+- high-voltage

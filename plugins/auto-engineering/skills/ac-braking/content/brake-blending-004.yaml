@@ -1,68 +1,109 @@
 name: brake-blending-004
-version: 1.0.0
+version: 2.0.0
 category: braking
 domain: automotive
 subcategory: brake-blending
-description: Expert skill in brake blending focusing on braking domain applications.
+description: 制动能量回收融合（Brake Blending / 制动力协调）控制。覆盖驾驶员减速度需求的统一解析、再生制动与液压制动的分配架构（串联/并联/叠加）、回收受限时的无缝液压接管、踏板感一致性保持、扭矩协调与减速度平顺性标定，以及失效降级与能量回收效率验证。
 use_cases:
-- BRAKING system development
-- Brake Blending optimization
-- Production ECU implementation
+- 驾驶员减速度需求解析（踏板行程/力/开度到 a_req 的映射）与统一目标生成
+- 再生/液压制动力分配架构设计与分配比例（Blending Ratio）标定
+- 电池满/低温/电机故障导致回收受限时的液压无缝接管（Torque Fill）
+- 踏板感一致性保持：电液交替时踏板力-行程-减速度关系不突变
+- 串联式（踏板模拟器+电助力）与并联式（叠加式）Blending 方案选型
+- 回收扭矩变化率与减速度平顺性（jerk）标定，避免顿挫
+- 低附/ABS 介入时回收退出与液压接管协调、失效降级验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，再生与液压制动协调要求）
+- GB 21670-2008（乘用车制动系统技术要求）
+- ISO 26262:2018（Blending 功能安全，制动力丢失/非预期减速度）
+- ISO 21448:2022（SOTIF，回收退出导致减速度突变）
+- ISO 6469-3:2021（电动汽车安全要求，制动能量回收）
+- AUTOSAR Classic 4.4（E2E 保护、扭矩信号安全、Dem/DTC）
+instructions: |
+  ## 1. Blending 架构
 
-  ## Core Competencies
+  Brake Blending 将驾驶员的单一制动需求分解为电机制动（再生）与液压制动两部分，目标是在满足减速度需求的前提下最大化能量回收，同时保持踏板感与减速度连续。
 
+  | 架构 | 原理 | 特点 |
+  |---|---|---|
+  | 串联式（Series） | 踏板模拟器解耦，主建压由电助力器，再生优先 | 回收效率高，踏板感靠模拟；主流（电动车） |
+  | 并联式（Parallel） | 再生与液压直接叠加在驱动轴上 | 结构相对简单，回收比例受限 |
+  | 叠加式（Overlay） | 再生叠加在常规液压之上 | 踏板感依赖液压，混动常见 |
 
-  Expert in brake blending for automotive braking systems.
+  ## 2. 控制链路
 
+  踏板行程/开度 → a_req → F_total = m·a_req → 前/后轴分配（含 EBD）→ 电回收能力 P_regen（BMS/电机限值）→ F_regen = min(F_front_capable, F_regen_max) → F_friction = F_total − F_regen → 液压建压 + 电机扭矩请求。
 
-  ## Approach
+  - 回收能力：P_regen 由 SoC（> 90-95% 受限）、电池温度（< 0-5°C / > 45-50°C 受限）、电机转速/扭矩能力决定。
+  - 分配优先级：优先电回收（高效），液压补足；根据前后轴附着与稳定性约束修正。
 
+  ## 3. 无缝接管（Torque Fill）
 
-  1. Analyze requirements against automotive standards
+  - 当回收可用时，液压维持低压待命（预充到 0.5-2 MPa 以缩短建压响应）。
+  - 回收退出（急刹/ABS/低附/电池满）时，电机扭矩以斜坡下降（0.2-0.5 s），液压以相同斜率补压，保持总减速度连续（Δa < 0.05g）。
+  - 扭矩协调：MCU 扭矩响应延迟（50-150 ms）需由液压前馈补偿，避免减速度凹陷（torque hole）。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 关键参数表（设计参考区间）
 
-  3. Implement with safety and security considerations
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 减速度需求解析精度 | ±0.02g | 踏板-减速度映射 |
+  | 最大回收减速度 | 0.2-0.3g | 受电池/电机限制 |
+  | 液压预充压力 | 0.5-2 MPa | 缩短接管响应 |
+  | 回收退出斜坡 | 0.2-0.5 s | 减速度连续 |
+  | 减速度容许波动 Δa | < 0.05g | 平顺性目标 |
+  | 扭矩协调周期 | 10-20 ms | 电液同步 |
+  | 能量回收贡献 | 城市工况 50-70% | 制动能量占比 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 踏板感一致性
 
+  - 串联式通过踏板模拟器（弹簧/液压/电磁）提供与减速度匹配的踏板力-行程曲线，回收与液压切换时保持不变。
+  - 标定目标：踏板力-行程-减速度曲线在回收启用/禁用、不同 SoC 下一致性偏差 < 5-10%。
+  - 避免"踏板空洞（empty pedal）"：回收受限时及时用液压填充，维持驾驶员预期减速度。
 
-  ## Deliverables
+  ## 6. 失效模式与验证
 
+  - 电机/电池回收失效 → 全部转液压，保证制动力不丢失；监控减速度误差触发补偿。
+  - 扭矩反馈超时/偏差 → E2E 与一致性监控，偏差 > 10-20% 触发接管。
+  - HIL：注入 SoC 跳变、扭矩延迟、ABS 介入，验证接管平顺性与 FTTI。
+  - 整车：不同 SoC/温度下的制动距离、减速度平顺性、踏板感主观评价；能量回收效率（WLTC/NEDC）测量。
+  - 标准符合性：ECE R13-H / GB 21670、ISO 26262 安全目标、ISO 21448 场景。
 
-  - Technical specification
+  ## 7. 标定流程与系统协同
 
-  - Implementation (C/C++/Model)
+  Blending 标定需要在能量回收、踏板感与制动性能间取得平衡：
+  1. 减速度需求映射：踏板行程/开度 → a_req（精度 ±0.02g），覆盖轻/中/重制动；
+  2. 回收能力边界：不同 SoC/温度下最大回收减速度（0.2-0.3g）与失效降额；
+  3. 扭矩协调：MCU 扭矩响应 50-150 ms，前馈补偿使减速度凹陷 < 0.05g；
+  4. 切换平顺性：回收启停、急刹、ABS 介入时踏板力波动 < 5-10 N；
+  5. 能量效率：WLTC 工况回收能量与续航贡献测量。
+  低温/高 SoC 回收受限时，液压承担更多制动，需验证制动距离与热负荷不超标。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 总制动力必须始终满足驾驶员减速度需求，回收退出不得造成制动力损失
+- 电液执行器响应差异需前馈协调，保证减速度连续（Δa < 0.05g）
+- 踏板感在回收启用/禁用、不同 SoC 下须保持一致
+- 扭矩/限值信号经 E2E 保护，防非预期扭矩
+- 与 ABS/ESC/EBD 协同，稳定性干预优先
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（Blending 分配与扭矩协调建模）
+- Vector CANoe/CANalyzer（扭矩/BMS 信号仿真与 E2E 测试）
+- dSPACE/NI HIL（SoC/扭矩/ABS 场景注入）
+- ETAS INCA（Blending Ratio 与踏板感标定）
+- AVL Concerte（能量回收效率分析）
+- AUTOSAR 工具链（SWC、E2E、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - braking
 - brake-blending
+- energy-recovery
+- torque-fill
+- pedal-feel
+- ev
 - iso-26262
-- autosar

@@ -1,68 +1,90 @@
 name: pedestrian-protection-003
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: pedestrian-protection
-description: Expert skill in pedestrian protection focusing on safety domain applications.
+description: 行人保护系统技术。覆盖行人检测传感器、主动式发动机罩、行人安全气囊、保险杠与机罩吸能设计、碰撞信号判别与点爆控制，以及 Euro NCAP/C-NCAP 与 UNECE 法规的伤害指标验证。
 use_cases:
-- SAFETY system development
-- Pedestrian Protection optimization
-- Production ECU implementation
+- 行人检测（摄像头/毫米波/机罩压力/加速度）与碰撞判别
+- 主动式发动机罩弹起机构与行人安全气囊点爆控制
+- 保险杠/机罩/风挡的吸能结构与行人伤害优化
+- 头部与腿部冲击器试验（Euro NCAP/C-NCAP）符合性
+- 行人保护与乘员保护系统的协同控制（ACU 集成）
+- 误触发防护与 SOTIF 场景（颠簸/动物/维修）分析
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R127（行人保护型式认证）
+- EU Regulation 2019/2144（GSR 一般安全法规）
+- Euro NCAP Pedestrian Protection Protocol:2023
+- C-NCAP 管理规则（行人保护部分）
+- ISO 26262:2018（点爆控制 ASIL 要求）
+- ISO 21448:2022 SOTIF（误触发防护）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  行人保护系统由检测层、决策层与执行层构成：
+  - 检测层：前保险杠加速度传感器、机罩压力传感器（如 Press-sensor 泡沫管）、前视摄像头/毫米波雷达（预碰撞）。
+  - 决策层：ACU 内行人保护算法，判别碰撞对象（行人/柱状物/路面）与碰撞位置。
+  - 执行层：主动机罩弹起装置（烟火式/弹簧式作动器）、行人气囊（风挡下方/机罩后缘）、安全带预紧等。
 
+  ## 2. 关键技术参数
 
-  Expert in pedestrian protection for automotive safety systems.
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 机罩弹起高度 | 50-100 mm | 后端抬升，形成缓冲空间 |
+  | 弹起时间 | 30-60 ms | 碰撞后快速展开 |
+  | 机罩与硬点间隙 | > 80-100 mm | 避免头部触底 |
+  | 行人气囊容积 | 50-100 L | 覆盖风挡下沿/A 柱 |
+  | 传感器采样 | 1-2 kHz | 与 ACU 同步 |
+  | 判别时间 | 20-40 ms | 需早于头部二次碰撞 |
 
+  ## 3. 工作原理
 
-  ## Approach
+  - 碰撞判别：保险杠加速度传感器检测腿部冲击（低频持续），机罩压力传感器检测头部接近；结合车速（> 20-25 km/h 有效）与信号时序区分行人与非行人。
+  - 主动机罩：检测到腿部冲击后触发作动器抬升机罩后缘，为头部撞击创造吸能空间，降低头部 HIC。
+  - 行人气囊：在机罩弹起同时或稍后点爆，覆盖风挡与 A 柱区域，进一步降低头部伤害。
+  - 预碰撞传感：前视摄像头/雷达可预警行人并提前准备（预张紧/降低机罩），但法规多基于碰撞后判别。
 
+  ## 4. 安全机制与误触发防护
 
-  1. Analyze requirements against automotive standards
+  - 多传感器融合：加速度 + 压力 + 车速，单一信号不足以触发。
+  - Safing 逻辑：与主 SRS 判据独立，防止误弹起（机罩误弹起可能导致二次事故）。
+  - 诊断：传感器开路/短路、作动器电阻、点火回路诊断；故障时禁用行人保护功能并记录 DTC。
+  - SOTIF：过减速带、碎石、动物碰撞、维修开关门等场景需通过场景库验证不误触发；功能不足（漏触发）通过算法覆盖度提升。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 测试与法规验证
 
-  3. Implement with safety and security considerations
+  | 试验 | 条件 | 指标 |
+  |---|---|---|
+  | 头部冲击器 | 成人/儿童，机罩各区域，40 km/h | HIC ≤ 1000（R127） |
+  | 腿部冲击器 | 上腿/小腿，保险杠，40 km/h | 胫骨加速度/膝弯曲角 |
+  | Euro NCAP | 多点网格扫描 | 头部/腿部得分 |
+  | 主动机罩 | 展开时间/高度/复位 | 功能与安全验证 |
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  主动机罩展开需在头部到达前完成（时间窗 30-60 ms），并通过高速摄像与假人/冲击器测量验证；整车试验需用行人假人或冲击器，符合 R127/Euro NCAP 规程。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 行人保护触发须多传感器融合，避免单点误弹起造成二次风险
+- 主动机罩展开时间与间隙须满足头部 HIC 目标（R127）
+- 低速/非行人场景（颠簸/动物）须验证不误触发
+- 行人保护与乘员 SRS 判别须独立且协同，共享 ACU 需隔离
+- 法规试验（R127/Euro NCAP）须在整车开发早期介入设计
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- LS-DYNA（行人碰撞与吸能结构仿真）
+- MATLAB/Simulink（判别算法开发）
+- dSPACE/NI HIL（ACU 故障注入与决策验证）
+- 冲击器与假人试验设备（头部/腿部冲击器）
+- 高速摄像与数据采集系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
 - pedestrian-protection
+- active-hood
+- airbag
+- hic
+- euro-ncap
 - iso-26262
-- autosar

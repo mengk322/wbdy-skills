@@ -1,68 +1,122 @@
 name: scr-001
-version: 1.0.0
+version: 2.0.0
 category: exhaust
 domain: automotive
 subcategory: scr
-description: Expert skill in scr focusing on exhaust domain applications.
+description: 选择性催化还原（SCR）系统与控制。覆盖尿素（DEF/AUS 32）喷射与混合、NH3 存储模型、Cu/Fe 沸石催化剂、NOx 转化效率与 NH3 逃逸控制、尿素结晶与低温策略及 SCR 相关 OBD。
 use_cases:
-- EXHAUST system development
-- Scr optimization
-- Production ECU implementation
+- 尿素喷射量与 NH3/NOx 摩尔比（ANR）控制策略开发
+- SCR 催化剂 NH3 存储模型与动态自适应控制
+- NOx 传感器反馈闭环与转化效率优化
+- 低温（< 200 ℃）SCR 活性不足的排温提升策略
+- 尿素结晶/沉积物防治与喷射雾化优化
+- NH3 逃逸（slip）控制与 ASC（氨氧化催化器）协同
+- 尿素品质/液位/喷射系统故障的 OBD 诊断与扭矩限制
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 17691:2018（重型柴油车国六 NOx 限值与 OBD）
+- GB 18352.6:2016（轻型柴油车国六排放要求）
+- ISO 22241-1:2019（柴油车用尿素溶液 DEF 质量要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- EU 2018/858（欧盟型式认证，NOx 限值）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 尿素箱/液位传感器 | 储存 DEF（AUS 32，32.5% 尿素） | 容积 10-50 L |
+  | 尿素泵/喷嘴 | 计量与雾化喷射 | 喷射量 0-5 kg/h |
+  | 混合器 | 尿素热解/水解与尾气混合 | 蒸发/分解长度 |
+  | SCR 催化剂 | Cu/Fe 沸石涂层 | 起燃 180-250 ℃ |
+  | NOx 传感器 | 上游/下游 NOx 浓度 | 精度 ±5-10% |
+  | ASC | 氧化逃逸 NH3 | 下游 |
 
+  ## 2. SCR 化学反应与控制
 
-  Expert in scr for automotive exhaust systems.
+  - 标准 SCR：4NH3 + 4NO + O2 → 4N2 + 6H2O；快速 SCR：2NH3 + NO + NO2 → 2N2 + 3H2O（低温活性更好）。
+  - 尿素热解：CO(NH2)2 → NH3 + HNCO（热解），HNCO + H2O → NH3 + CO2（水解）；需足够温度与停留时间。
+  - ANR（NH3/NOx 摩尔比）目标：典型 0.8-1.0（考虑转化效率与 slip 折中），NOx 转化效率可达 90-95%+。
+  - 喷射量计算：m_urea = ANR_target · n_NOx_engineout · M_urea · 浓度系数，前馈基于发动机原排 NOx 模型，反馈基于下游 NOx 传感器。
 
+  ## 3. NH3 存储模型
 
-  ## Approach
+  - 催化剂表面可存储 NH3（典型容量 0.5-2 g/L），存储量随温度变化（低温存储多、高温释放快）。
+  - 控制策略以"目标 NH3 存储量"为核心：喷射量 = 消耗量（NOx 还原）+ 补充量（达到目标存储），避免过量导致 slip。
+  - 模型状态：NH3 吸附/脱附速率、NOx 转化速率、温度相关；用观测器在线估计存储量。
+  - 瞬态：加速 NOx 突增时释放存储的 NH3 快速响应；减速时减少喷射避免 slip。
 
+  ## 4. 低温与结晶
 
-  1. Analyze requirements against automotive standards
+  - 低温（< 180-200 ℃）尿素喷射受限（转化效率低且易结晶），需策略：禁用喷射、提高排温（后喷/进气节流/EGR 调整）、或采用 SCRF/近发动机布置。
+  - 结晶：尿素沉积在混合器/管壁（especially 低温短途），对策：喷射雾化优化、混合器涂层/加热、停机前吹扫。
+  - 尿素品质：DEF 须符合 ISO 22241-1（32.5% 高纯尿素），劣质尿素导致结晶、堵塞与催化剂中毒。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. NH3 逃逸与 OBD
 
-  3. Implement with safety and security considerations
+  - NH3 slip 目标典型 < 10-25 ppm；通过 ANR 上限、存储量约束与 ASC 协同控制。
+  - OBD 监测：
+    - NOx 转化效率（下游/上游 NOx 传感器比较），低于阈值（典型 < 60-80%）报故障。
+    - 尿素液位/品质/喷射量异常，尿素缺失触发法规强制的扭矩限制（限时限扭至 40-60%）。
+    - NOx 传感器、尿素泵/喷嘴、加热系统故障诊断。
+  - 国六要求 NOx 排放与 OBD 严格监测（包括 NOx 超排放限值和尿素系统故障）。
 
-  4. Validate per ISO 26262 requirements
+  ## 6. 验证方法
 
+  - 台架：SCR 转化效率 vs 温度/空速/ANR、NH3 存储与 slip、结晶倾向测试。
+  - 整车：国六/WLTC/RDE NOx 排放、低温与短途工况、尿素消耗率。
+  - HIL：NOx 传感器故障、尿素泵故障、液位低注入，验证 DTC 与扭矩限制。
+  - 耐久：催化剂老化（高温/硫中毒）后效率与 OBD 阈值裕度。
 
-  ## Deliverables
+  ## 7. 典型参数区间（供设计参考）
 
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 尿素浓度 | 32.5%（DEF/AUS 32） | ISO 22241-1 |
+  | SCR 起燃温度 | 180-250 ℃ | Cu/Fe 沸石 |
+  | NOx 转化效率 | 90-95%+ | 热态 |
+  | ANR 目标 | 0.8-1.0 | NH3/NOx |
+  | NH3 存储容量 | 0.5-2 g/L | 温度相关 |
+  | NH3 slip 目标 | < 10-25 ppm | 合规 |
+  | 尿素喷射量 | 0-5 kg/h | 视排量 |
+  | 尿素缺失限扭 | 至 40-60% | 法规强制 |
+  ## 8. 实现与集成要点
+  - 控制任务：尿素喷射量计算 10-20 ms，NH3 存储观测器 20-50 ms，NOx 反馈修正 100 ms。
+  - 喷射前馈：基于发动机原排 NOx 模型（转速/负荷/EGR/空燃比）计算基础尿素量，响应速度优于纯传感器反馈。
+  - 存储量观测：用上游 NOx/排温/流量与喷射量积分估算 NH3 存储，下游 NOx 反馈修正观测器增益。
+  - 喷射限制：温度低于起燃温度或排量过小时禁止喷射；喷射量按最大 ANR 与 NH3 存储上限裁剪。
+  - 结晶防治：停机前吹扫喷嘴与管路，短途低温工况记录结晶风险并调整喷射策略，必要时服务提醒。
+  - 传感器诊断：上下游 NOx 传感器交叉校验，偏差超阈值时回退到开环模型控制并报 DTC。
+  - 尿素品质：液位/温度/浓度传感器监测，浓度异常触发 DTC，严重情况按法规限扭。
+  - 验收项：NOx 转化效率、NH3 slip（< 10-25 ppm）、尿素消耗率、低温活性、OBD 与国六 RDE。
+  - 标定数据交付：尿素喷射前馈 MAP、ANR 上限、NH3 存储目标、低温禁喷阈值与结晶防治参数需分版本管理。
+  - 诊断数据交付：NOx 转化效率不足、尿素品质/液位/泵故障、NOx 传感器异常的 DTC 与限扭策略需形成矩阵。
+  - 台架与整车数据：转化效率 vs 温度、NH3 slip、尿素消耗率、低温工况与国六/RDE 结果需归档。
+  - 项目评审点：NOx 合规裕度、slip 控制、结晶风险与尿素缺失限扭四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- NOx 转化效率须满足国六/RDE 限值，覆盖老化与低温边界
+- NH3 slip 须受控（ANR 与存储量约束），ASC 协同
+- 尿素喷射须符合 ISO 22241-1 品质要求，结晶/沉积须防治
+- 尿素缺失/品质故障必须触发法规要求的扭矩限制
+- 低温工况需排温提升策略，避免低效喷射与结晶
+- NOx 传感器故障须有模型降级与 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 发动机排放台架（NOx/NH3 测量与 SCR 效率测试）
+- ETAS INCA / AVL CONCERTO（尿素喷射标定）
+- dSPACE/NI HIL（尿素系统故障注入）
+- MATLAB/Simulink（NH3 存储与 SCR 动力学建模）
+- 整车转鼓与 RDE 测试系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - exhaust
 - scr
-- iso-26262
-- autosar
+- def-urea
+- nox
+- ammonia-slip
+- obd
+- china-6

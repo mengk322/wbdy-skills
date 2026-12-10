@@ -1,69 +1,205 @@
 name: emissions-optimization-007
-version: 1.0.0
+version: 2.0.0
 category: calibration
 domain: automotive
 subcategory: emissions-optimization
-description: Expert skill in emissions optimization focusing on calibration domain
-  applications.
+description: 发动机排放标定与后处理优化。覆盖 NOx/PM/CO/HC 生成机理、EGR 与 SCR 标定、空燃比与三元催化器窗口、DPF 再生策略、OBD 监控阈值及 WLTP/RDE 与国六法规符合性。
 use_cases:
-- CALIBRATION system development
-- Emissions Optimization optimization
-- Production ECU implementation
+- 标定 EGR 率与喷油正时降低 NOx 原始排放
+- SCR 尿素喷射量与 NH3 泄漏（<10 ppm）平衡
+- DPF 压差模型与主动再生触发条件标定
+- 冷启动阶段三元催化器快速起燃策略
+- OBD 排放相关 DTC 阈值与监控频率标定
+- WLTP/RDE 工况下排放达标与一致性验证
+- 燃油品质差异下的自适应修正
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in emissions optimization for automotive calibration systems.
+- GB 18352.6-2016（轻型汽车污染物排放限值，国六）
+- UNECE R83（轻型车污染物排放法规）
+- EPA 40 CFR Part 86（美国轻型车排放与 OBD 法规）
+- ISO 14229:2020（UDS 排放相关诊断服务）
+- ISO 26262:2018（排放控制相关功能的变更安全评估）
+- OBD-II / EU 2017/1151（车载诊断法规）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  排放控制系统由发动机 ECU、后处理 ECU（SCR/DPF）、NOx/PM/温度/压差传感器、尿素喷射与 EGR 执行器组成。标定对象包括基础_MAP、修正曲线、后处理控制参数与 OBD 阈值。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：传感器（NOx/λ/温度/压差）→ 排放模型 → EGR/喷油/尿素控制 → 后处理反应 → 排放结果 → OBD 监控与自适应修正。
 
 
-  ## Deliverables
+  系统通过 CAN FD 连接 ECU 与后处理控制器；K-Line/DoIP 诊断；XCP 用于标定 与整车控制器交互，供电与接地按 ECU 9~16 V；尿素泵与加热单元独立驱动 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：基础标定层确定稳态 MAP，瞬态补偿层处理加减速与冷启动，OBD 层监控排放部件健康；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  NOx 在高温稀燃下生成，EGR 通过降低燃烧温度抑制 NOx，但过量 EGR 会导致燃烧不稳定与 PM 上升。SCR 用尿素（NH3）在催化剂中还原 NOx，喷射量按 NOx 传感器与温度模型计算，过量导致 NH3 逃逸。DPF 通过压差模型估算碳载量，超阈值触发主动再生（post-injection + 高温）。标定需在排放、油耗与驾驶性间多目标权衡。
+
+
+  核心实现机制包括：EGR 闭环 + 空燃比控制；NOx 传感器闭环 SCR；NH3 存储模型；DPF 碳载量模型与再生控制；冷启动起燃策略；OBD 监控（阈值/频率/成熟度）；基于燃油品质的自适应。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - NOx 与 PM 存在此消彼长（trade-off），标定需在多工况下找帕累托前沿
+
+  - SCR 尿素喷射过量会导致 NH3 逃逸与结晶堵塞，须设置上限
+
+  - DPF 再生频繁会增加油耗与稀释机油，触发条件需精确标定
+
+  - OBD 阈值须考虑传感器老化与制造偏差，避免误报/漏报
+
+  - RDE 实际道路排放波动大，需预留法规裕度（如 20~30%）
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | NOx 排放限值 | 国六 35~60 mg/km | 按车型/阶段 |
+
+  | PM 限值 | 国六 3~4.5 mg/km | 按法规 |
+
+  | EGR 率 | 5~30% | 按工况 |
+
+  | SCR 温度窗口 | 200~500 ℃ | 低温效率低 |
+
+  | NH3 逃逸 | < 10 ppm | 法规/健康 |
+
+  | DPF 碳载量阈值 | 4~8 g/L | 触发再生 |
+
+  | λ 控制精度 | ±0.5~1% | 三元催化窗口 |
+
+  | OBD 监控频率 | 每工况循环 | 成熟计数 |
+
+  | RDE 裕度 | 20~30% | 量产一致性 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  排放控制失效本身通常不直接导致碰撞，但过量 EGR/错误喷油可能导致动力中断或发动机损坏；尿素/DPF 故障须及时提示，禁止以牺牲安全（如失去动力）为代价满足排放。OBD 误报会导致车辆限扭，需权衡法规与安全。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 排放部件故障时点亮 MIL 并进入限扭/保护模式，动力降级须可预测且不影响基本安全驾驶 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：NOx 传感器老化导致控制偏差；尿素结晶堵塞喷射；DPF 再生失败导致堵塞；EGR 阀卡滞；油品差异导致排放超标；OBD 阈值设置不当误报。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | NOx 超标 | 传感器老化/喷射不足 | NOx 闭环监控 + OBD | 修正喷射，超限点亮 MIL |
+
+  | DPF 堵塞 | 再生失败/碳载量模型偏差 | 压差监控 + 再生成功判定 | 强制再生或限扭并提示 |
+
+  | 误报 MIL | 阈值过严/传感器漂移 | 成熟度计数 + 自适应修正 | 抑制误报并记录 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  排放 ECU 与后处理 ECU 通过 CAN FD 交互，XCP 进行在线标定，UDS 0x19 读取排放 DTC、0x22 读取 NOx/碳载量等数据。标定数据集按燃油/市场/车型配置管理，与发动机软件版本绑定。OBD 监控结果上传云端用于合规监控。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  发动机台架排放测试（排放物/油耗/瞬态）；整车转鼓 WLTP 与 RDE 路试；高低温/海拔试验；OBD 阈值验证（故障注入）；HIL 注入传感器漂移验证闭环修正；量产一致性抽检。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 注入 NOx 传感器漂移、尿素喷射故障与 DPF 压差异常，验证闭环控制、MIL 与限扭逻辑；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：整车 WLTP/RDE 测试满足国六限值并留 20~30% 裕度，OBD 误报率 <1%，DPF 再生成功率 >95%；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 GB 18352.6-2016（轻型汽车污染物排放限值，国六） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  排放标定是典型多目标优化问题：NOx-PM-油耗-驾驶性四维冲突，建议使用 DOE + 响应面方法系统搜索，而非逐点试错。RDE 达标的关键在瞬态与低温/高海拔工况，须提前预留裕度。油品差异（硫含量/密度）会显著影响后处理效率，标定需包含燃油自适应修正。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 满足国六/WLTP/RDE 法规并留量产裕度
+- OBD 阈值避免误报/漏报，故障须提示
+- 排放控制不得以牺牲驾驶安全为代价
+- 标定数据与软件/市场配置强绑定
+- 尿素/DPF 故障须限扭或保护，防止硬件损坏
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- AVL Concerto / INCA（排放标定）
+- 发动机台架与底盘转鼓（排放测试）
+- HORIBA 排放分析仪（NOx/PM/CO/HC）
+- dSPACE HIL（传感器故障注入）
+- DOE/响应面优化工具（modeFRONTIER 等）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - calibration
-- emissions-optimization
-- iso-26262
-- autosar
+- emissions
+- scr
+- dpf
+- obd
+- china-6

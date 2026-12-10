@@ -1,68 +1,130 @@
 name: eps-002
-version: 1.0.0
+version: 2.0.0
 category: steering
 domain: automotive
 subcategory: eps
-description: Expert skill in eps focusing on steering domain applications.
+description: EPS（电动助力转向）系统架构与助力控制。覆盖 C-EPS/P-EPS/R-EPS 构型选型、扭矩传感器冗余、助力特性曲线（随速增益/回正/阻尼）、BLDC/PMSM 磁场定向控制、ASIL-D 安全机制（Lockstep 双核/扭矩监控/安全关断）与 FTTI 设计。
 use_cases:
-- STEERING system development
-- Eps optimization
-- Production ECU implementation
+- C-EPS（管柱式）/ P-EPS（小齿轮式）/ R-EPS（齿条式）构型选型与助力等级匹配
+- 随速助力特性曲线设计（低速轻盈/高速沉稳）与主观手感调校
+- 驾驶员手力矩传感器双通道冗余与 plausibility 一致性诊断
+- 助力电机 FOC 电流环/速度环/位置环三环控制与 MTPA 效率优化
+- ASIL-D 安全机制设计：双核锁步、电流/扭矩监控、独立关断路径、EPS 故障降级
+- 主动回正、高速阻尼、摩擦与惯量补偿等手感功能开发
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（EPS 功能安全，ASIL-D，FTTI 典型 10-20 ms）
+- ISO 21434:2021（道路车辆网络安全，转向扭矩请求需 SecOC 鉴权）
+- ISO 21448 SOTIF（预期功能安全，助力失效导致非预期转向）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/DTC、FiM 降级）
+- ECE R79（转向装置法规要求）
+- ISO 14229 UDS（EPS 诊断服务）
+instructions: |
+  ## 1. 系统构型与选型
 
-  ## Core Competencies
+  EPS 按助力电机布置位置分为三类，选型由前轴载荷与所需齿条力决定：
 
+  | 构型 | 电机位置 | 典型齿条力 | 适用车型 | 特点 |
+  |---|---|---|---|---|
+  | C-EPS | 转向管柱 | 6-9 kN | A0/A 级，前轴 < 1000 kg | 成本低，管柱扭转刚度限制手感 |
+  | P-EPS | 小齿轮 | 9-14 kN | A/B 级 | 助力直接，噪音与布置折中 |
+  | R-EPS | 齿条同轴/平行轴 | 14-25 kN | C 级及以上、SUV、MPV | 助力大，需滚珠丝杠/皮带减速 |
 
-  Expert in eps for automotive steering systems.
+  选型输入：前轴静载、轮胎规格、转向传动比、原地转向最大手力目标（典型 25-40 N·m）、齿条行程。
 
+  ## 2. 助力控制链路（核心控制流）
 
-  ## Approach
+  信号链：手力矩传感器 → 助力曲线映射 → 目标电机扭矩 → 电流环 → 逆变器 → 电机 → 减速机构 → 齿条。
 
+  ### 2.1 助力特性曲线
+  - 随速增益：助力系数 K(v) 随车速递减。低速（< 10 km/h）K 最大（驻车助力），高速（> 100 km/h）K 降至 20-30% 以保证稳定。
+  - 助力曲线形态：T_assist = K(v) · f(T_hand)，f 为手力矩到助力的映射，支持线性/渐进/递减三档手感。
+  - 手力矩死区：通常为 0.3-0.8 N·m，用于消除传感器零漂与机械间隙导致的误助力。
+  - 最大助力限幅：T_assist_max 由电机峰值扭矩与减速比决定，需做温度与母线电压降额。
 
-  1. Analyze requirements against automotive standards
+  ### 2.2 三环控制
+  - 电流环（内环，采样 10-20 kHz）：d/q 轴电流 PI 控制 + 前馈解耦，实现毫秒级扭矩响应。
+  - 速度环（中环，1-2 kHz）：电机转速闭环，用于回正与阻尼控制。
+  - 位置/助力环（外环，100-200 Hz）：将手力矩目标转换为电流指令，叠加回正/阻尼/补偿项。
 
-  2. Design solution following AUTOSAR patterns
+  ### 2.3 电机控制（FOC）
+  - BLDC/PMSM 采用磁场定向控制，i_d = 0（表贴式）或 MTPA（内置式）以最大化效率。
+  - 位置反馈：旋变/霍尔/磁编码器，需与电角度对齐，初始值校准（Initial Position Detection）。
+  - 逆变器：三相 PWM，开关频率 10-20 kHz，死区补偿与母线纹波前馈。
 
-  3. Implement with safety and security considerations
+  ## 3. 手感功能
 
-  4. Validate per ISO 26262 requirements
+  - 主动回正：基于转向角与车速计算回正力矩，使方向盘自动回中；回正过强会导致高速摆动（wander），过弱则回正不足，需在整车上标定。
+  - 高速阻尼：按车速与转向角速度叠加阻尼项，抑制高速转向超调与振荡。
+  - 摩擦补偿：库仑摩擦与黏性摩擦前馈，消除低速爬行感与死区。
+  - 惯量补偿：电机与转向系统转动惯量前馈，提升转向响应的瞬时性。
 
+  ## 4. 功能安全（ISO 26262 ASIL-D）
 
-  ## Deliverables
+  EPS 失效（非预期转向/助力丢失）可导致车辆偏离车道碰撞，ASIL-D，FTTI 典型 10-20 ms。
 
+  ### 4.1 安全机制
+  - 双核锁步（Lockstep）：主核与监控核周期比较计算结果，检测随机硬件失效，锁步核独立时钟域。
+  - 扭矩传感器双通道冗余：两路独立传感元件（如霍尔+磁阻）与独立 ADC，做 plausibility 一致性检查，偏差超阈值（典型 10-15%）触发降级。
+  - 电流/扭矩监控：独立监控通道（常为第二 MCU 或 lockstep 核）实时校验电机电流与期望扭矩的一致性。
+  - 看门狗：窗口看门狗（WWD）+ 逻辑看门狗（LWD），监控程序流与时序。
+  - 安全关断路径（Safety Shutdown Path）：检测到危险故障时，独立硬件路径切断逆变器使能，进入安全状态（助力退出/受控回正）。
+  - 电源监控：母线欠压/过压检测，欠压时降额而非立即关断，避免突然失去助力。
 
-  - Technical specification
+  ### 4.2 故障降级
+  - 单点传感器故障 → 单通道助力降级（限幅 50%），维持可控转向。
+  - 双通道失效/电机故障 → 安全关断，进入手动转向（需驾驶员加大手力），点亮故障灯并记录 DTC。
+  - 整车协同：与 ESC/ABS 联动，通过 CAN 上报 EPS 状态，触发扭矩矢量或制动干预。
 
-  - Implementation (C/C++/Model)
+  ## 5. 诊断与通信（AUTOSAR）
 
-  - Test cases and results
+  - SWC 划分：AssistCalc（助力计算）、TorqueMonitor（扭矩监控）、MotorCtrl（电机控制）、EpsStateMgr（状态机）、DiagMgr（诊断）为独立 SWC。
+  - 手力矩传感器经 CDD（复杂设备驱动）接入（PSI5/SENT 总线），不经过标准 Com 栈以满足实时性。
+  - 车速/横摆角/ADAS 扭矩请求经 CAN 进入 Com/PduR，安全相关信号使用 E2E Profile 4 保护（Counter + CRC）。
+  - ADAS 扭矩请求需 SecOC 鉴权，防止篡改导致非预期转向。
+  - Dem/DTC：传感器一致性故障、电机过流/过热、扭矩监控超差、E2E 错误等；FiM 根据故障等级屏蔽相关功能。
 
-  - Safety documentation
+  ## 6. 验证与标定
 
-  '
+  - 台架：电机台架验证扭矩精度（±3%）、电流环带宽、FOC 效率（> 95%）。
+  - HIL：注入传感器故障、CAN 信号丢失、母线欠压，验证降级与 FTTI。
+  - 整车主观评价：原地转向手力、高速 Center feel、回正时间（典型 0.5-1.5 s）、超限恢复。
+  - 标准符合性：ISO 26262 安全目标验证、故障注入测试（FIT 率证明）、ECE R79 型式认证。
+
+  ## 7. 典型参数区间（供设计参考）
+
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 手力矩传感器量程 | ±10 N·m | 双通道冗余 |
+  | 电机峰值扭矩 | 5-12 N·m | 取决于构型与减速比 |
+  | 减速比 | 10:1 - 25:1 | 蜗轮蜗杆/滚珠丝杠 |
+  | 电流环采样 | 10-20 kHz | PWM 同步 |
+  | 助力环周期 | 5-10 ms | 对应 100-200 Hz |
+  | FTTI | 10-20 ms | ASIL-D 安全目标 |
+  | 电流环扭矩精度 | ±3% | 全温全压范围 |
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ISO 26262 ASIL-D 合规：安全机制须独立于主控制通道，FTTI 10-20 ms
+- 实时性：电流环 10-20 kHz，助力环 5-10 ms，硬实时调度
+- 资源约束：MCU 算力/内存受限，FOC 与监控算法需在预算内
+- AUTOSAR 架构遵循：SWC 解耦、E2E 保护、Dem 诊断
+- 网络安全：ADAS 扭矩请求需 SecOC 鉴权
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（控制算法建模与代码生成）
+- Vector CANoe/CANalyzer（总线仿真与诊断测试）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC 配置、RTE 生成）
+- dSPACE/NI HIL（故障注入与实时测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - steering
 - eps
 - iso-26262
+- asil-d
 - autosar
+- foc
+- functional-safety

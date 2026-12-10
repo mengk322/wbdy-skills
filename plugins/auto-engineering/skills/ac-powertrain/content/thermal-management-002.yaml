@@ -1,68 +1,126 @@
 name: thermal-management-002
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: thermal-management
-description: Expert skill in thermal management focusing on powertrain domain applications.
+description: 新能源汽车整车热管理系统与控制。覆盖电池冷板/ immersion 冷却、热泵空调与制冷剂回路、电驱与座舱回路耦合、阀泵协调控制、低温预热与余热回收，以及热相关功能安全。
 use_cases:
-- POWERTRAIN system development
-- Thermal Management optimization
-- Production ECU implementation
+- 电池冷板/直冷/浸没式冷却方案选型与流量分配设计
+- 热泵空调系统（含 chiller、四通阀）模式切换控制
+- 电驱/逆变器余热回收用于座舱与电池加热
+- 低温电池预热（-20 ℃ 以下）与快充前预 conditioning 策略
+- 多回路耦合（电池/电驱/座舱）的阀泵协调与能效优化
+- 高温连续高速/快充工况的热保护与降额策略
+- 热系统传感器/执行器故障诊断与降级运行
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（热失控/过温相关安全目标 ASIL-C）
+- ISO 21434:2021（热管理控制器网络安全）
+- GB/T 31485:2015（动力电池安全要求，热滥用测试）
+- SAE J639（汽车空调系统安全标准）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC、Dem/FiM、E2E 保护）
+instructions: |
+  ## 1. 热管理系统架构
 
-  ## Core Competencies
+  | 回路 | 主要部件 | 温度范围 | 冷却/加热方式 |
+  |---|---|---|---|
+  | 电池回路 | 冷板/ chillers、水泵、PTC | 15-45 ℃ | 水冷/直冷/浸没 |
+  | 电驱回路 | 电机/逆变器水冷板、散热器 | < 85 ℃ | 水冷 |
+  | 座舱回路 | 蒸发器/冷凝器、鼓风机、热泵 | 22-26 ℃ | 制冷剂/PTC |
+  | 制冷剂回路 | 压缩机、四通阀、chiller、EXV | -30~80 ℃ | R134a/R1234yf/CO2 |
 
+  - 耦合方式：通过 chiller（ coolant-refrigerant 换热器）与阀门实现回路间热量搬运；八通阀/多通阀实现模式切换。
+  - 热泵在 -10~10 ℃ 环境温度下 COP 典型 2-3，低温需 PTC 辅助。
 
-  Expert in thermal management for automotive powertrain systems.
+  ## 2. 电池热管理
 
+  - 冷却方式：冷板（间接，温差典型 3-8 ℃）、直冷（制冷剂直接蒸发，温差 2-5 ℃）、浸没式（温差 < 3 ℃，成本高）。
+  - 加热方式：PTC 加热器（典型 1-5 kW）、电池自加热（脉冲充放电）、热泵从电驱/环境取热。
+  - 控制目标：电芯温度 15-45 ℃，模组温差 < 5 ℃；快充前预热至 20-30 ℃ 以允许大电流。
+  - 流量控制：水泵转速/比例阀开度按电芯最高温度与温差闭环调节，典型流量 5-20 L/min。
 
-  ## Approach
+  ## 3. 热泵与制冷剂控制
 
+  - 模式：制冷（空调制冷 + 电池冷却）、制热（热泵从环境取热）、除湿、电池加热（电驱余热回收）。
+  - 核心执行器：电动压缩机（转速典型 800-8000 rpm）、电子膨胀阀 EXV、四通换向阀、电磁阀。
+  - 控制：目标蒸发温度/过热度控制 EXV 开度，压缩机转速按热负荷与 COP 优化；避免压缩机喘振与液击。
+  - 低温（< -10 ℃）热泵效率下降，需切换 PTC 或补气增焓。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 余热回收与能效
 
-  2. Design solution following AUTOSAR patterns
+  - 电驱/逆变器废热（典型 1-5 kW）通过冷却液与 chiller 搬运至电池或座舱，降低 PTC 能耗。
+  - 整车能效优化：热管理能耗占低温续航的 20-40%，需与能量管理协同（见 energy-management）。
+  - 预测控制：根据导航与充电计划提前预热/预冷，利用电网能量而非电池能量。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与安全
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 电池过温 | NTC 温度 > 阈值 | 限功率/禁快充/热事件上报 |
+  | 水泵故障 | 流量/转速反馈异常 | 切换冗余泵或降额 |
+  | 制冷剂泄漏 | 压力异常/压缩机电流 | 停机并报 DTC |
+  | 传感器故障 | plausibility（多传感器一致性） | 默认值 + 降额 |
+  | 热失控 | 温升速率 > 1-2 ℃/min | 断高压 + 热事件上报 |
 
+  - ISO 26262：热失控监测 ASIL-C；SAE J639 要求制冷剂系统压力释放与维修安全。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：冷板换热系数、水泵流量-扬程、热泵 COP 与制热量测试。
+  - 环境舱：-30~45 ℃ 全温域验证电池温度控制、快充预热、座舱舒适性。
+  - HIL：传感器/执行器故障注入，验证降级与安全状态。
+  - 整车：连续高速、快充、低温续航与能耗测试。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 电池目标温度 | 15-45 ℃ | 最佳 20-35 ℃ |
+  | 模组温差 | < 5 ℃ | 快充时更严 |
+  | 冷却液流量 | 5-20 L/min | 视回路 |
+  | 热泵 COP | 2-3（-10~10 ℃） | 低温下降 |
+  | PTC 功率 | 1-5 kW | 座舱/电池 |
+  | 压缩机转速 | 800-8000 rpm | 电动压缩机 |
+  | 热失控预警阈值 | 1-2 ℃/min 温升 | 多级报警 |
+  | 电驱回路上限 | < 85 ℃ | 冷却液出口 |
+  ## 8. 实现与集成要点
+  - 热管理控制器任务：温度采集 100 ms、阀泵控制 100-500 ms、模式切换 1-10 s、预测性预处理 10-60 min。
+  - 多通阀控制：按模式表切换阀位并检测反馈，切换过程中避免电池/电驱回路短路造成热量倒灌。
+  - 压缩机控制：目标蒸发温度 + 过热度双闭环，EXV 开度按过热度 PID 调节，压缩机转速按负荷与前馈给定。
+  - 电池加热：低温时优先回收电驱余热，其次 PTC；加热功率受电池允许充电功率约束，避免局部过热。
+  - 余热量化：基于电驱损耗模型估算可回收热量，与座舱/电池需求比较后决定热流路径，提升低温续航。
+  - 传感器诊断：多点 NTC 一致性校验，单点异常时用相邻温度估算替代并报 DTC，避免误触发热保护。
+  - 预测预处理：结合充电导航信息提前 10-30 min 预热/预冷电池，利用充电桩能量而不是电池能量。
+  - 验收项：全温域电池温度与温差、热泵 COP、快充预热时间、连续高速热稳定、热失控上报与降级。
+  - 标定数据交付：阀位-模式映射、泵转速-流量曲线、压缩机/EXV 控制参数、热保护阈值需按车型配置分版本管理。
+  - 诊断数据交付：NTC 一致性、压力/流量异常、压缩机故障、热事件上报的 DTC 与降级矩阵需形成文档。
+  - 台架与整车数据：冷板换热、热泵 COP、全温域电池温度、连续高速热稳定与低温续航结果需归档。
+  - 项目评审点：电池温差、快充预热时间、热失控上报链路与热管理能耗四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 电池温度与温差须全程受控，快充前必须预热到允许窗口
+- 热失控监测须独立于主控制，触发后断高压并上报
+- 热泵模式切换须平滑，避免压缩机液击与座舱温度波动
+- 制冷剂系统须满足 SAE J639 安全要求
+- 热管理能耗须与整车能量管理协同优化
+- 传感器/执行器故障须有降级路径与 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（热网络与制冷剂循环建模）
+- AMESim / CoolSim（流体与热管理仿真）
+- dSPACE/NI HIL（故障注入与模式切换验证）
+- Vector CANoe/CANalyzer（热管理控制器通信与诊断）
+- 环境舱与热管理台架（全温域验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - thermal-management
+- heat-pump
+- battery-thermal
+- coolant-loop
 - iso-26262
-- autosar
+- energy-efficiency

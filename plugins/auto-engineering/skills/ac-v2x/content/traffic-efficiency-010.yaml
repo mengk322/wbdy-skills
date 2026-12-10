@@ -1,68 +1,85 @@
 name: traffic-efficiency-010
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: traffic-efficiency
-description: Expert skill in traffic efficiency focusing on v2x domain applications.
+description: V2X 交通效率应用。覆盖车速引导（GLOSA）、绿波通行、拥堵感知与绕行建议、动态限速与车道管理，通过 V2I/V2V 协同降低油耗、排放与行程时间。
 use_cases:
-- V2X system development
-- Traffic Efficiency optimization
-- Production ECU implementation
+- 绿波车速引导（GLOSA）与信号灯协同通行
+- 实时拥堵感知（Floating Car Data）与路况估计
+- 动态路径规划与绕行建议（结合 V2I 信息）
+- 动态限速/车道管理（可变车道/潮汐车道）信息应用
+- 效率与安全的权衡（不牺牲安全追求效率）
+- 交通效率应用仿真与外场（行程时间/油耗）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ETSI TS 102 637（SPATEM/MAPEM/DENM 消息）
+- SAE J2735（SPAT/MAP/RSI 消息）
+- 3GPP TS 23.285（V2X 架构）
+- ISO/SAE 21434:2021（通信安全）
+- UNECE R155（CSMS）
+- ISO 21448 SOTIF（效率应用功能不足）
+instructions: |
+  ## 1. 应用组成
 
-  ## Core Competencies
+  交通效率应用利用 V2I（SPAT/MAP/RSI）与 V2V（FCD）信息优化通行。
 
+  | 应用 | 信息来源 | 效益 |
+  |---|---|---|
+  | GLOSA | SPAT + MAP | 减少停车/怠速，节油 5-15% |
+  | 拥堵感知 | FCD（车速/位置上报） | 路况估计与绕行 |
+  | 动态限速 | RSI | 提前调速，平顺通行 |
+  | 车道管理 | RSI/地图 | 可变车道引导 |
 
-  Expert in traffic efficiency for automotive v2x systems.
+  ## 2. GLOSA 算法
 
+  - 根据车辆到停车线的距离、当前速度、SPAT（相位与剩余时间）计算建议速度：使车辆在绿灯窗口到达（不停车）或在红灯前平顺减速。
+  - 考虑多路口绿波（连续多个 SPAT），优化整体速度曲线（动态规划/模型预测控制）。
+  - 输出为 HMI 提示速度或 ACC 目标速度（驾驶员/自动驾驶采用）。
+  - 处理定位误差（1-5 m）与 SPAT 延迟，给建议速度加置信度。
 
-  ## Approach
+  ## 3. 拥堵感知与路径
 
+  - Floating Car Data：车辆上报位置/速度/时间戳到中心，中心估计路段车速与拥堵状态，广播 RSI。
+  - 车辆结合路网地图与实时路况做动态路径规划，建议绕行（权衡时间/距离/拥堵）。
+  - 动态限速/车道管理信息提前提示，减少急刹与频繁变道。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与权衡
 
-  2. Design solution following AUTOSAR patterns
+  - 效率不得牺牲安全：GLOSA 建议速度不得超过法定限速，遇安全事件（前车急刹/行人）优先安全干预。
+  - 消息鉴权（ISO/SAE 21434, R155）防伪造 SPAT/限速导致危险（如诱导闯红灯）。
+  - SOTIF：SPAT 错误/延迟、定位漂移场景需验证不产生危险引导。
+  - 降级：无 V2I 覆盖时退回常规驾驶/地图。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 仿真：SUMO/VISSIM 交通流仿真评估行程时间/油耗/排放改善。
+  - HIL：注入 SPAT/RSI 验证 GLOSA 与提示逻辑。
+  - 外场：智能走廊实车测试（绿灯通过率/停车次数/油耗）。
+  - 一致性：SAE J2735 / ETSI 消息测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 效率应用不得牺牲安全，建议速度不得超法定限速
+- V2I 消息须鉴权防伪造（ISO/SAE 21434, R155）
+- GLOSA 须处理定位误差与 SPAT 延迟并给置信度
+- 无 V2I 覆盖时须降级到常规驾驶/地图
+- 须通过仿真与外场验证行程时间与油耗改善
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2I 消息仿真）
+- dSPACE/NI HIL（GLOSA 与提示算法验证）
+- SUMO/VISSIM（交通流与效率仿真）
+- MATLAB/Simulink（速度优化算法）
+- 智能走廊 RSU 外场测试平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - traffic-efficiency
-- iso-26262
-- autosar
+- glosa
+- green-wave
+- fcd
+- congestion
+- eco-driving

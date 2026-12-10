@@ -1,68 +1,122 @@
 name: ev-propulsion-004
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: ev-propulsion
-description: Expert skill in ev propulsion focusing on powertrain domain applications.
+description: 纯电驱动系统设计集成。覆盖电机/逆变器/减速器电驱总成构型、扭矩-转速特性与效率 MAP、单踏板再生制动、牵引力控制协同、电驱 NVH 与热管理，以及整车动力性与续航标定。
 use_cases:
-- POWERTRAIN system development
-- Ev Propulsion optimization
-- Production ECU implementation
+- 集中式/双电机四驱/eAxle 电驱构型选型与功率匹配
+- 电机外特性与整车动力性（0-100 km/h、最高车速、爬坡）匹配计算
+- 单踏板驾驶（One-Pedal）能量回收扭矩曲线与减速度标定
+- 驱动防滑与 ESC/ABS 协同的电机扭矩干预策略
+- 电驱总成效率 MAP 与整车工况（CLTC/WLTC）电耗优化
+- 电驱 NVH（齿啸叫/电磁噪声/逆变器开关噪声）问题排查
+- 高低温与连续高速工况下的电驱降额策略验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩失控安全目标 ASIL-C/D，扭矩监控与关断路径）
+- ISO 21448:2022（SOTIF，非预期加速/再生制动突变）
+- ISO 21434:2021（网络安全，扭矩请求 SecOC 鉴权）
+- GB/T 18385:2005（纯电动汽车动力性能试验方法）
+- GB/T 18386:2017（电动汽车能量消耗率和续驶里程试验方法）
+- AUTOSAR Classic 4.4（E2E Profile 4、Dem/FiM）
+instructions: |
+  ## 1. 电驱总成构型
 
-  ## Core Competencies
+  | 构型 | 布置 | 典型功率 | 特点 |
+  |---|---|---|---|
+  | 单电机前驱 | 电机+单速减速器+逆变器集成 | 100-150 kW | 成本低，效率高 |
+  | 单电机后驱 | 后轴 eAxle | 150-250 kW | 性能好，布置灵活 |
+  | 双电机四驱 | 前后各一电机 | 200-400 kW+ | 扭矩矢量，成本高 |
+  | 轮毂/轮边电机 | 车轮附近 | 单轮 20-80 kW | 布置自由度大，簧下质量增加 |
 
+  总成部件：PMSM/感应电机、SiC/IGBT 逆变器、单速减速器（速比典型 8-12）、差速器、冷却回路与旋变/编码器。
 
-  Expert in ev propulsion for automotive powertrain systems.
+  ## 2. 扭矩-转速特性与效率
 
+  - 恒扭矩区：0 至基速（典型 3000-5000 rpm），电机输出峰值扭矩（如 200-400 N·m）。
+  - 恒功率区：基速以上弱磁运行，扭矩随转速下降；最高转速常见 12000-20000 rpm。
+  - 效率 MAP：高效区（> 92-95%）应覆盖常用工况（车速 40-100 km/h，扭矩 20-80% 峰值）；低速大扭矩与高速弱磁区效率下降。
+  - 整车需求：轮端扭矩 = 电机扭矩 × 减速比 × 效率；爬坡（典型 20-30% 坡度）与最高车速（> 160 km/h）决定功率选型。
 
-  ## Approach
+  ## 3. 控制链路
 
+  - VCU 解析加速踏板 → 需求扭矩；经驾驶性滤波（扭矩斜率限制，典型 500-2000 N·m/s）→ 扭矩分配 → MCU 执行。
+  - MCU 内环：FOC 电流环（10-20 kHz）+ 转速环（1-2 kHz）+ 扭矩环（100-200 Hz）。
+  - 扭矩监控通道独立校验扭矩请求与实际电流/电机扭矩一致性，超差进入安全关断（ISO 26262 ASIL-C/D）。
+  - 扭矩请求经 E2E Profile 4 保护，ADAS 相关请求需 SecOC 鉴权。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 再生制动与单踏板
 
-  2. Design solution following AUTOSAR patterns
+  - 松油门即施加回收扭矩，减速度目标典型 0.1-0.3 g（舒适）至 0.3-0.5 g（强回收）。
+  - 回收扭矩受电池充电功率（SOP_chg）、电机能力、车速与附着限制；低温/满电时平滑退出，避免减速度突变。
+  - 与液压制动融合：制动踏板介入时优先电制动，ABS/ESC 触发时快速退出电制动（典型 100-200 ms）。
+  - 停车蠕行与自动驻车（Auto Hold）逻辑需与回收扭矩协调，避免溜车。
 
-  3. Implement with safety and security considerations
+  ## 5. 热管理与降额
 
-  4. Validate per ISO 26262 requirements
+  - 电机温度（绕组/磁钢）、逆变器 IGBT/SiC 结温、减速器油温多点监测。
+  - 降额策略：结温接近上限（典型 150-175 ℃）时逐步限制峰值扭矩与输出功率；连续高速/爬坡工况需提前预测热积累。
+  - 冷却方式：水冷定子/油冷转子，冷却液流量典型 5-20 L/min；低温预热改善效率与润滑。
 
+  ## 6. NVH 与失效模式
 
-  ## Deliverables
+  - 噪声源：电机电磁噪声（阶次与 PWM 开关频率相关）、减速器齿轮啸叫、逆变器电感啸叫；对策包括斜极/斜齿、PWM 扩频、结构隔振。
+  - 失效：扭矩不响应 → 跛行；扭矩失控 → 独立关断路径切断逆变器使能；通信丢失 → 进入安全扭矩 0。
+  - 诊断：过流/过压/过温/旋变故障/扭矩监控超差均记录 DTC，FiM 屏蔽相关功能。
 
+  ## 7. 验证方法
 
-  - Technical specification
+  - 台架：电机/逆变器效率 MAP、外特性、扭矩精度（±3-5%）、温升与降额验证。
+  - HIL：扭矩请求异常、传感器故障、通信中断注入，验证安全状态与 FTTI。
+  - 整车：0-100 km/h、最高车速、爬坡、续航（CLTC/WLTC）、单踏板主观评价与制动能量回收率。
+  - NVH：整车加速噪声与阶次分析，识别电磁/齿轮噪声源。
 
-  - Implementation (C/C++/Model)
+  ## 8. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 峰值功率 | 100-250 kW（单电机） | 双电机可 > 400 kW |
+  | 峰值扭矩 | 200-400 N·m | 轮端经减速比放大 |
+  | 最高转速 | 12000-20000 rpm | 弱磁扩速 |
+  | 减速比 | 8-12 | 单速减速器 |
+  | 系统效率 | > 90%（常用工况） | 含逆变器与减速器 |
+  | 回收减速度 | 0.1-0.5 g | 可调 |
+  | 扭矩监控精度 | ±3-5% | 全温全压 |
+  | FTTI | 10-50 ms | 扭矩失控 ASIL-C/D |
+  ## 9. 实现与集成要点
+  - 扭矩请求链路：踏板 → VCU 驾驶性滤波 → 扭矩分配（前/后轴）→ MCU 扭矩环，端到端延迟典型 < 20-50 ms。
+  - 双电机扭矩分配：按轴荷与附着估算分配前后扭矩，低附着时限制后轴扭矩以避免打滑，响应典型 50-100 ms。
+  - 单踏板标定：按车速分段的减速度-松踏板开度映射，低速（< 10 km/h）逐步退出回收并过渡到自动驻车。
+  - 回收降级：电池 SOP_chg 下降时按斜率缩减回收扭矩（典型 1000-3000 N·m/s），避免减速度突变。
+  - 热预测：基于历史功率积分估算绕组/磁钢温度，提前降额（典型提前 10-30 s），避免突然扭矩切断。
+  - 诊断与监控：扭矩监控通道比较 VCU 请求与 MCU 实际电流估算扭矩，偏差 > 3-5% 进入安全关断。
+  - NVH 联调：逆变器开关频率与减速器啮合阶次避开常用车速共振区，必要时采用扩频或斜齿。
+  - 验收项：0-100 km/h、最高车速、爬坡、CLTC 续航、回收率、扭矩监控 FTTI、加速噪声阶次。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 扭矩链路必须独立监控，非预期扭矩在 FTTI 内进入安全关断
+- 再生制动不得降低制动安全性，ABS 介入优先
+- 降额策略须提前预测热积累，避免突然动力中断
+- 扭矩请求需 E2E 保护，ADAS 请求需鉴权
+- 电耗与续航须满足 GB/T 18386 测试要求
+- NVH 目标需覆盖全转速范围与温度状态
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（整车纵向动力学与电驱建模）
+- dSPACE/NI HIL（扭矩监控与故障注入）
+- Vector CANoe/CANalyzer（VCU-MCU 通信与诊断）
+- AVL INDISKY / 电机台架（效率 MAP 与外特性测试）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - ev-propulsion
+- electric-drive
+- torque-control
+- regenerative-braking
 - iso-26262
-- autosar
+- nvh

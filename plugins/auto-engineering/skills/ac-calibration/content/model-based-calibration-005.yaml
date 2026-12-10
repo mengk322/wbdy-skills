@@ -1,69 +1,204 @@
 name: model-based-calibration-005
-version: 1.0.0
+version: 2.0.0
 category: calibration
 domain: automotive
 subcategory: model-based-calibration
-description: Expert skill in model based calibration focusing on calibration domain
-  applications.
+description: 基于模型的标定（MBC）工程方法。覆盖 DOE 试验设计、物理/统计代理模型（响应面/Kriging/神经网络）、多目标优化、模型验证与不确定性量化，以及模型在环标定结果的 ECU 落地。
 use_cases:
-- CALIBRATION system development
-- Model Based Calibration optimization
-- Production ECU implementation
+- 用 DOE 在台架采集覆盖工况的样本点
+- 建立扭矩/油耗/排放的代理模型并评估拟合优度
+- 多目标优化（性能/油耗/排放）获取帕累托解
+- 通过交叉验证识别过拟合与外推风险
+- 将优化结果生成标定 MAP 并刷写 ECU
+- 模型预测与实测偏差的超差分析
+- 标定变更的模型驱动影响分析与复现
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
-
-  ## Core Competencies
-
-
-  Expert in model based calibration for automotive calibration systems.
+- ISO 26262:2018（模型用于安全相关标定时的确认与验证）
+- ASPICE 4.0（模型开发过程的追溯与验证）
+- ISO 14229:2020（标定结果刷写的 UDS 服务）
+- ASAM ASAP2 A2L 1.71（标定数据集描述）
+- ISO 9001:2015（标定过程质量管理）
+instructions: |
+  ## 1. 系统架构与接口边界
 
 
-  ## Approach
+  MBC 流程由被测对象（发动机/整车台架）、DOE 设计、数据采集、代理模型训练、多目标优化、模型验证与标定数据生成组成。工具链包括 MATLAB/Simulink、modeFRONTIER、GT-Power 与 INCA。
 
 
-  1. Analyze requirements against automotive standards
-
-  2. Design solution following AUTOSAR patterns
-
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
+  典型信号链路：DOE 试验矩阵 → 台架/仿真数据 → 代理模型 → 优化器 → 候选标定 → 验证试验 → A2L/数据集 → ECU。
 
 
-  ## Deliverables
+  系统通过 XCP/ETH 连接 ECU 与标定工具；台架设备经 TCP/IP 或 CAN 集成 与整车控制器交互，供电与接地按 台架与 ECU 标准供电；模型计算在工作站完成 设计，硬线安全相关信号（使能、故障、看门狗）独立于总线，避免共因失效。
 
 
-  - Technical specification
+  架构分层原则：
 
-  - Implementation (C/C++/Model)
 
-  - Test cases and results
+  - 感知/执行层：负责传感器调理、执行器驱动与底层闭环，周期最短，通常由 CDD 或底层驱动实现。
 
-  - Safety documentation
+  - 功能/策略层：模型层负责预测与不确定性，优化层搜索最优参数，验证层确认模型可信度与实车一致性；以独立 SWC 实现，便于按 ASIL 等级隔离与降级。
 
-  '
+  - 监控/诊断层：独立完成合理性检查、E2E 校验、故障记录与安全状态切换，其输入不依赖于被监控功能的计算结果。
+
+  - 服务/云端层：负责参数标定、数据回传与 OTA 更新，与车端实时控制链路物理隔离。
+
+
+  ## 2. 工作原理与关键机制
+
+
+  代理模型用少量样本近似输入输出关系：响应面法（多项式）适合低维平滑问题，Kriging/高斯过程适合非线性且能给出不确定性，神经网络适合高维但需大量数据。DOE 常用拉丁超立方或最优空间填充设计。多目标优化用 NSGA-II 等算法求帕累托前沿；优化结果必须通过独立验证点确认，禁止在外推区域直接使用。
+
+
+  核心实现机制包括：拉丁超立方/最优 DOE；RSM/Kriging/GPR/NN 代理模型；交叉验证（k-fold）；SHAP 敏感性分析；NSGA-II 多目标优化；不确定性量化；模型—实测残差监控；标定数据自动生成。
+
+
+  工程实施中需重点关注以下设计要点：
+
+
+  - 样本点数量通常为输入维度的 10~20 倍，过少会导致模型不可信
+
+  - 代理模型在外推区域极不可靠，优化约束须限制在训练域内
+
+  - 交叉验证 R²>0.9 且残差无系统偏差才可用于标定
+
+  - 多目标优化得到的是帕累托解集，最终选择需工程判断
+
+  - 模型验证必须使用独立试验点，不能用训练数据自证
+
+
+  控制时序上，按“采样—诊断—计算—限幅—输出—回读验证”的顺序组织任务，关键路径禁用动态内存与阻塞调用；所有标定参数在 RAM 工作页修改，经确认后写入 Flash 参考页，防止在线调参导致不可复现的状态。
+
+
+  ## 3. 关键参数区间（设计参考）
+
+
+  | 参数 | 典型值 | 说明 |
+
+  |---|---|---|
+
+  | DOE 样本点 | 50~500 个 | 按维度 |
+
+  | 输入变量数 | 3~15 | 标定参数 |
+
+  | 模型 R² 门槛 | > 0.9 | 交叉验证 |
+
+  | 预测误差 | < 2~5% | 关键输出 |
+
+  | 优化目标数 | 2~5 | 性能/油耗/排放 |
+
+  | 帕累托解数量 | 10~100 | 供工程选择 |
+
+  | 验证点数量 | 10~30 | 独立于训练 |
+
+  | 模型更新周期 | 每次标定迭代 | 版本化 |
+
+  | 计算耗时 | 分钟~小时 | 按模型复杂度 |
+
+
+  表中数值为行业典型区间，实际取值须结合整车载荷、安装空间、供应商器件能力与环境温度范围通过台架和整车标定确定；超出边界的参数应触发诊断并记录 DTC，而非静默钳位。
+
+
+  ## 4. 功能安全与信息安全机制
+
+
+  基于模型的标定若用于安全相关参数（如扭矩限值），必须进行模型确认与实车验证，证明模型在整个工作范围内的预测有效性；禁止用未经验证的模型直接生成量产标定。模型偏差须量化并设置安全裕度。
+
+
+  安全机制设计遵循“故障检测—故障反应—安全状态”三段式：检测覆盖传感器开路/短路/漂移、执行器卡滞、通信丢失与时间基准异常；反应路径包括功能限幅、降级运行与独立硬件关断；安全状态定义须结合 模型验证不通过时回到传统台架标定，禁止使用不可信模型输出；保留人工审批环节 的整车后果分析，避免进入安全状态本身引入新的危险。
+
+
+  信息安全方面：外部诊断与云端接口须按 ISO 21434 进行攻击面分析，控制指令采用 SecOC 或等效 MAC 鉴权，防止重放与篡改；安全相关 CAN/FlexRay 信号使用 E2E Profile 4/7 保护（Counter + CRC）；密钥存储于 HSM 或安全元素，OTA 升级包需签名验签与回滚防护。诊断会话切换（UDS 0x10/0x27）须记录安全日志。
+
+
+  ## 5. 失效模式与降级策略
+
+
+  典型失效：DOE 覆盖不足导致模型外推失效；过拟合导致验证误差大；传感器漂移污染训练数据；优化目标权重不当导致驾驶性下降；模型版本与 ECU 软件不匹配。
+
+
+  | 失效模式 | 主要成因 | 检测手段 | 系统反应 |
+
+  |---|---|---|---|
+
+  | 模型外推失效 | DOE 覆盖不足 | 训练域检查 + 不确定性阈值 | 拒绝外推结果，补充试验点 |
+
+  | 过拟合 | 样本少/模型过复杂 | 交叉验证 + 独立验证点 | 简化模型或增加样本 |
+
+  | 数据污染 | 传感器漂移 | 数据质量检查 + 残差分析 | 剔除异常样本并重训 |
+
+
+  降级优先级：先限幅、再旁通、最后关断；每级降级均需点亮相应故障灯、记录 DTC/FID 并通过总线通知整车控制器。对于可恢复故障，设置带迟滞的恢复条件（连续 N 个周期正常且水温/电压在窗口内），防止故障状态抖动。
+
+
+  ## 6. 通信、诊断与标定集成
+
+
+  MBC 工具链与 INCA/CANape 通过 A2L/数据集文件交换；优化结果经人工审批后生成 DCM/CDF 并刷写 ECU。模型与数据集纳入 PLM/配置管理，与软件版本、台架报告一起归档，满足 ASPICE 追溯要求。
+
+
+  AUTOSAR 集成要点：SWC 通过 RTE 访问端口，安全相关端口配置为 E2E 保护型；CDD 直接接入不满足标准接口时序的传感器/执行器；Dem 负责故障 mature 判定与 DTC 存储，FiM 按故障等级屏蔽受影响功能；Dcm 提供 UDS 服务（0x19 读 DTC、0x22 读数据、0x2E 写数据、0x2F IO 控制、0x31 例程）。测量与标定通过 XCP（CAN/Ethernet）配合 A2L 描述文件完成，工作页/参考页分离，参数修改需权限控制与变更日志。
+
+
+  时间基准：同步时基由整车 GNSS/网关提供，本地任务周期与事件通道对齐；丢失同步时维持最后有效时间戳并上报，禁止使用过期数据执行闭环控制。
+
+
+  调试与维护接口须独立管理：量产件默认关闭高权限会话，仅允许经授权的诊断仪通过 UDS 0x27 安全访问进入；标定写操作与软件下载操作分离，防止利用标定通道绕过刷写鉴权。所有诊断会话建立、参数写入与软件版本变更均需写入防篡改日志，日志字段至少包含时间戳、VIN、工具序列号、服务 ID 与操作结果。
+
+
+  ## 7. 验证方法与试验矩阵
+
+
+  DOE 数据质量检查；代理模型交叉验证与独立验证点；优化结果台架复现；HIL 验证生成数据集的地址/范围正确性；整车验证性能/排放/驾驶性无退化；功能安全变更评估。
+
+
+  分层验证策略：
+
+
+  1. 模型在环（MIL）：在 Simulink 中注入信号漂移、噪声、丢包与极端工况，验证算法边界与限幅逻辑。
+
+  2. 硬件在环（HIL）：HIL 加载 MBC 生成的数据集，验证参数生效、范围正确与安全限值未被突破；通过故障注入继电器模拟线束开路/短路，验证 FTTI 与降级时序。
+
+  3. 台架/环境试验：高低温（-40~85 ℃）、供电波动（9~16 V）、EMC 抗扰（ISO 11452 系列）下复测关键参数。
+
+  4. 整车试验：实车对比模型预测与实测（扭矩/油耗/排放），误差 <5%，优化后指标改善且无驾驶性退化；主观评价与客观数据同步记录，形成可追溯的验证报告。
+
+  5. 标准符合性：按 ISO 26262:2018（模型用于安全相关标定时的确认与验证） 完成安全目标验证与功能安全审计；网络安全按 ISO 21434 完成 TARA 与渗透测试。所有测试用例覆盖正常、边界、故障注入与恢复四类场景。
+
+
+  ## 8. 工程实践与标定要点
+
+
+  MBC 的价值在于用少量试验覆盖大范围工况并支持系统化权衡，但“模型可信度”是前提。建议建立模型卡：记录训练数据范围、模型类型、验证指标与已知局限。优化结果必须保留帕累托前沿而非单一解，便于工程团队结合主观驾驶性做最终选择。模型版本与标定数据集必须双向可追溯。
+
+
+  交付物清单：需求追踪矩阵、架构与接口说明、参数表与标定数据集（A2L/DCM）、FMEA/FTA 与 DTC 矩阵、测试用例与报告、软件版本与校验和记录。变更管理遵循 ASPICE 流程：任何参数或算法变更须评估对安全目标与整车性能的影响，并完成回归验证后方可发布。
+
+
+  接口控制文档（ICD）须明确信号名称、单位、分辨率、周期、超时值与失效安全值，并由收发双方共同冻结；任何接口变更须同步更新仿真模型、HIL 激励与诊断期望值。生产阶段通过 EOL 下线检测验证关键参数写入正确性与执行器响应，售后阶段通过诊断仪读取版本与故障快照支持快速定位。经验表明，大部分现场问题源于配置字/标定版本与实车硬件不匹配，因此版本一致性校验应作为上电自检的必检项。
+
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 模型须经独立验证点确认，R²>0.9 且无系统偏差
+- 优化不得超出训练域，外推结果禁用
+- 安全相关标定须人工审批与实车验证
+- 模型/数据集/软件版本三方追溯
+- 保留帕累托解集，禁止黑盒自动定稿
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink + Statistics Toolbox
+- modeFRONTIER / optiSLang（DOE 与优化）
+- GT-Power / AVL CRUISE（物理仿真）
+- ETAS INCA / CANape（数据生成与刷写）
+- Python (scikit-learn/GPy)（代理模型）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - calibration
-- model-based-calibration
-- iso-26262
-- autosar
+- model-based
+- doe
+- optimization
+- surrogate-model
+- aspice

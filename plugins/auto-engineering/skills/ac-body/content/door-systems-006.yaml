@@ -1,68 +1,86 @@
 name: door-systems-006
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: door-systems
-description: Expert skill in door systems focusing on body domain applications.
+description: 车门系统与门模块控制。覆盖车门结构/铰链/限位器、电动车窗与门锁集成、门模块（LIN 从节点）Blind Spot/迎宾灯控制、以及防夹、儿童锁与车门状态诊断。
 use_cases:
-- BODY system development
-- Door Systems optimization
-- Production ECU implementation
+- 车门模块（Door Module）LIN 从节点硬件与软件架构
+- 车门状态（开/关/角度）检测与迎宾灯控制
+- 车门限位器/铰链耐久与车门下垂补偿
+- 电动车窗与门锁的集成控制及防夹协同
+- 盲区监测/变道辅助传感器在门模块中的集成
+- 车门系统故障诊断（DTC）与 LIN 通信监测
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（车门安全相关功能）
+- LIN Specification 2.2（门模块通信）
+- UNECE R11（门锁与铰链强度）
+- ISO 14229 UDS（诊断服务）
+- ISO 16750（电气环境）
+- ISO/SAE 21434:2021（车身网络安全）
+instructions: |
+  ## 1. 车门系统架构
 
-  ## Core Competencies
+  车门为分布式子系统，门模块作为 LIN 从节点，采集本地开关/传感器并驱动车窗/门锁/后视镜/迎宾灯，经 LIN 与 BCM 通信。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 门模块 MCU | 8/32-bit，LIN 2.2 | 集成 H 桥驱动 |
+  | 车窗电机 | 堵转 15-25 A | 带霍尔位置反馈 |
+  | 门角传感器 | 0-90°，Hall/编码器 | 迎宾灯/童锁逻辑 |
+  | 迎宾灯/警示灯 | LED，200-500 lm | 开门照亮与警示 |
+  | 关门速度 | 1.2-1.8 m/s（端点） | 影响关门能量 |
 
-  Expert in door systems for automotive body systems.
+  ## 2. 工作原理
 
+  - 门模块轮询本地开关（车窗/锁/后视镜），通过 LIN 上报 BCM，并接收 BCM 指令驱动电机。
+  - 车门角度用于迎宾灯（开门点亮/关门熄灭）、儿童锁提示与停车开门警示（BSD 侧向来车检测）。
+  - 车窗电机通过霍尔脉冲计数实现位置闭环与防夹（见 window-control）。
+  - 铰链与限位器需保证车门在规定角度保持与耐久（典型 10 万次开闭）。
 
-  ## Approach
+  ## 3. 机械与耐久
 
+  - 铰链承受车门重量（20-40 kg），需校核下垂与磨损；限位器提供 2-3 档定位（典型 30°/60°/90°）。
+  - 车门下垂导致门缝不均与密封不良，需通过铰链刚度与装配公差控制。
+  - 侧门防撞梁（侧面碰撞保护）为被动安全件，与门内饰板吸能配合。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 车门状态双通道检测，未关严报警（仪表提示 + 声音）。
+  - 行车中开门警示（BSD 功能）依赖门角传感器与侧后雷达，安全相关信号需 E2E。
+  - LIN 通信超时诊断：主节点检测从节点无响应报 DTC，降级到本地独立控制。
+  - 电机堵转/过载检测与热保护。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 车门开闭耐久试验（10 万次）与下垂测量。
+  - LIN 通信一致性（Vector CANoe）与诊断测试。
+  - HIL 故障注入（门状态 fault、LIN 超时）验证诊断与降级。
+  - 侧面碰撞试验验证防撞梁与门锁保持（不弹开）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 车门状态须可靠检测，未关严须报警提示
+- 行车开门警示相关信号须 E2E 保护
+- LIN 从节点超时须诊断并支持本地降级控制
+- 铰链/限位器须满足耐久与下垂要求
+- 侧门防撞梁须满足侧面碰撞乘员保护要求
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN 通信一致性测试）
+- dSPACE/NI HIL（门模块与故障诊断）
+- MATLAB/Simulink（控制逻辑建模）
+- 车门耐久试验台与三坐标测量（下垂）
+- LS-DYNA（侧面碰撞仿真）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
-- door-systems
-- iso-26262
-- autosar
+- door
+- door-module
+- lin
+- bsd
+- anti-intrusion-beam
+- diagnostics

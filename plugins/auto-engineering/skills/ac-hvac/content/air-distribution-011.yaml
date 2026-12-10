@@ -1,68 +1,85 @@
 name: air-distribution-011
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: air-distribution
-description: Expert skill in air distribution focusing on hvac domain applications.
+description: 车内空气分配系统。覆盖 HVAC 风道、模式风门（吹面/吹脚/除霜）、内外循环风门、鼓风机与出风口控制、分层送风与气流组织，以及风门执行器诊断。
 use_cases:
-- HVAC system development
-- Air Distribution optimization
-- Production ECU implementation
+- 风道与出风口（吹面/吹脚/除霜/侧窗）布置设计
+- 模式风门与内外循环风门执行器控制策略
+- 鼓风机调速（PWM/电阻）与风量标定
+- 气流组织与温度分层（脚暖头凉）优化
+- 风门位置闭环与失效诊断（DTC）
+- 空气分配 CFD 仿真与整车舒适性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 15005（车辆人机工程，HMI 控制）
+- ISO 16750（电气环境）
+- SAE J1263 / ISO 16329（车内气流与温度测量）
+- ISO 14229 UDS（诊断服务）
+- AUTOSAR Classic（HVAC SWC）
+- VDI 6032 / ASHRAE（车内气流组织参考）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  空气分配由鼓风机、风道、多个风门（模式/循环/温度混合）与执行器（电动/伺服）组成，受 HVAC 控制器控制。
 
+  | 风门 | 作用 | 典型执行器 |
+  |---|---|---|
+  | 模式风门 | 吹面/吹脚/除霜组合 | 步进电机/伺服 |
+  | 内外循环风门 | 外气/内气切换 | 电动 |
+  | 温度混合风门 | 冷/热风比例 | 伺服（闭环） |
+  | 除霜风门 | 前/侧窗除霜 | 电动 |
 
-  Expert in air distribution for automotive hvac systems.
+  ## 2. 工作原理
 
+  - 鼓风机：离心风机，PWM 调速（多级/无级），风量典型 100-600 m³/h，根据设定风量与负荷调节。
+  - 模式控制：按设定（吹面/吹脚/吹面+脚/除霜）驱动模式风门到对应位置；自动模式由控制器根据温度与除霜需求选择。
+  - 内外循环：内循环（车外污染/快速制冷制热）与外循环（新风/除雾）切换；自动空调根据空气质量与湿度自动控制。
+  - 温度混合：冷/热风门调节送风温度（连 ac-systems 与 heating-systems），闭环控制出风温度。
+  - 气流组织：脚部出风温度高、面部温度低（脚暖头凉），符合人体热舒适；风速与出风角度可调（避免直吹）。
 
-  ## Approach
+  ## 3. 控制与诊断
 
+  - 风门位置：伺服电机带位置反馈（电位器/霍尔）闭环控制，防止卡滞与位置漂移。
+  - 失效诊断：风门卡滞/位置偏差超限报 DTC；鼓风机过流/堵转保护。
+  - 除霜联动：除霜模式下自动加大风量、切外循环、开压缩机（除湿），快速恢复视野（见 defrost-defogg）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 气流与舒适性
 
-  2. Design solution following AUTOSAR patterns
+  - CFD 仿真优化风道与出风口，保证前排/后排温度均匀（温差典型 < 2-3 °C）。
+  - 送风温度响应快（风门调节 < 1-2 s），避免温度过冲。
+  - 噪音：鼓风机与风道气流噪音控制（NVH），高风量时噪音 < 60-70 dB(A)。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 风量/风温测试（风量罩/热电偶阵列），温度均匀性（ISO 16329 测点）。
+  - 风门位置精度与耐久试验（数万次循环）。
+  - CFD 气流组织仿真与整车环境舱舒适性试验。
+  - 诊断测试（风门卡滞/鼓风机故障）与 EMC（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 风门须位置闭环控制，卡滞/偏差超限须报 DTC
+- 鼓风机须过流/堵转保护与风量标定（100-600 m³/h）
+- 气流组织须脚暖头凉、温度均匀（温差 < 2-3 °C）
+- 除霜模式须联动风量/循环/压缩机快速恢复视野
+- 须经 CFD 与整车环境舱试验验证舒适性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- CFD 仿真工具（Star-CCM+/Fluent）
+- 风量罩与热电偶阵列（风量/温度测试）
+- 环境舱（整车舒适性试验）
+- Vector CANoe（HVAC 通信与诊断）
+- dSPACE/NI HIL（风门控制与故障注入）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
 - air-distribution
-- iso-26262
-- autosar
+- airflow
+- damper-actuator
+- blower
+- ventilation
+- thermal-comfort

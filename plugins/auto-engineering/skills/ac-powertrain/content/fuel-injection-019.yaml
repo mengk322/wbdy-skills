@@ -1,68 +1,125 @@
 name: fuel-injection-019
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: fuel-injection
-description: Expert skill in fuel injection focusing on powertrain domain applications.
+description: 电控燃油喷射与混合气形成控制。覆盖 GDI/PFI/柴油共轨喷射系统、喷油器驱动与喷油规律、多次喷射策略、油膜与壁面湿润补偿、空燃比闭环及喷射相关故障诊断。
 use_cases:
-- POWERTRAIN system development
-- Fuel Injection optimization
-- Production ECU implementation
+- GDI 高压喷油系统（轨压 50-350 bar）控制与喷油脉宽标定
+- 柴油共轨多次喷射（预喷/主喷/后喷）喷油规律设计与 NOx-PM 优化
+- 冷起动/暖机工况喷油加浓与油膜补偿（wall wetting）标定
+- 喷油器驱动电路（峰值保持/boost）与喷油器一致性补偿
+- 瞬态加减速 λ 控制与油膜动态模型前馈
+- 喷油器积碳/堵塞故障诊断与喷油量自适应学习
+- 乙醇汽油等替代燃料的喷射修正与空燃比控制
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（喷油失控安全目标 ASIL-C/D，喷油器关断路径）
+- GB 18352.6:2016（国六排放限值及 OBD 要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 数据流与故障码）
+- AUTOSAR Classic 4.4（SWC 划分、E2E 保护、Dem）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 喷射系统类型
 
-  ## Core Competencies
+  | 类型 | 喷射位置 | 轨压 | 特点 |
+  |---|---|---|---|
+  | PFI（歧管喷射） | 进气歧管 | 0.3-0.5 MPa | 混合均匀，成本低 |
+  | GDI（缸内直喷） | 气缸内 | 5-35 MPa（50-350 bar） | 雾化好，易产生颗粒物 |
+  | 柴油共轨 | 缸内直喷 | 30-250 MPa | 多次喷射，高压雾化 |
 
+  控制链路：油门/空气流量 → 基本喷油量 → 修正（温度/加减速/λ 反馈）→ 喷油脉宽 → 喷油器驱动 → 实际喷油量。
 
-  Expert in fuel injection for automotive powertrain systems.
+  ## 2. 喷油量计算
 
+  - 基本喷油量 m_fuel = m_air / (AFR_target · η_v)，汽油 AFR_stoich ≈ 14.7，柴油按 λ 控制（λ > 1.2 避免碳烟）。
+  - 喷油脉宽 t_inj = m_fuel / Q_inj(ΔP, T_fuel)，Q_inj 为喷油器流量特性（随轨压与燃油温度变化）。
+  - 修正项：冷起动加浓（λ 可低至 0.7-0.9）、暖机加浓、加速加浓、海拔修正、燃油品质修正。
+  - 喷油器电压/轨压波动补偿：实际脉宽需减去喷油器开启延迟（典型 0.2-1 ms）与电池电压影响。
 
-  ## Approach
+  ## 3. 喷油器驱动与规律
 
+  - 电磁阀喷油器：峰值保持驱动（peak-hold），峰值电流典型 10-20 A 持续 0.2-0.5 ms，保持电流 2-5 A。
+  - 压电喷油器（柴油）：响应更快（典型 0.1-0.3 ms），可实现更精确的多次喷射。
+  - 多次喷射：预喷（降低燃烧噪声与 NOx）、主喷、后喷（提高排温用于 DPF 再生）；喷射间隔典型 0.5-3 ms。
+  - 喷油速率成形：通过多次短脉冲实现"靴形"喷油规律，平衡 NOx/PM/噪声。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 混合气与油膜补偿
 
-  2. Design solution following AUTOSAR patterns
+  - 壁面湿润模型：Ricard 模型将喷油量分为气相与液相比例 τ（典型 0.6-0.9），液相以时间常数 T_wall（典型 0.1-1 s）蒸发进入气缸。
+  - 瞬态补偿：加速时增大喷油量（液体燃料滞后进入），减速时减少，避免 λ 尖峰。
+  - GDI 喷雾：喷油时刻影响混合气均匀度与活塞/缸壁湿壁；喷雾贯穿距与撞壁是 PN 排放主要来源。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与诊断
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 现象 | 处理 |
+  |---|---|---|
+  | 喷油器堵塞 | 各缸 λ 偏差、失火 | 自适应喷油量学习 + 限扭 |
+  | 喷油器卡滞（常开） | 缸内过量燃油、催化器损坏风险 | 立即切断该缸喷油 + 限扭 |
+  | 轨压异常 | 过高/过低 | 限扭 + 高压保护 |
+  | 驱动电路故障 | 喷油器不响应 | 失火检测 + DTC |
+  | 燃油品质差 | 长期 λ 偏差 | 自适应修正到极限后报警 |
 
+  - ISO 26262：喷油失控可导致扭矩失控与催化器损坏，ASIL-C/D；独立关断路径在故障 Detection 后切断喷油使能。
+  - OBD：失火监测（曲轴转速波动）、λ 自适应超限、喷油器电流波形诊断均需记录 DTC。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：喷油器流量标定（不同轨压/脉宽/温度）、喷雾可视化、喷油速率测量。
+  - 发动机台架：λ 扫描、喷油时刻扫描（MBT/排放权衡）、多次喷射 DOE。
+  - HIL：喷油器断线/短路/卡滞故障注入，验证安全关断与 FTTI。
+  - 整车：冷起动、瞬态 λ、排放（国六）与 OBD 阈值验证。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | GDI 轨压 | 5-35 MPa | 新一代可达 35 MPa+ |
+  | 柴油共轨压力 | 30-250 MPa | 多次喷射 |
+  | 喷油器开启延迟 | 0.2-1 ms | 随电压/轨压变化 |
+  | 峰值保持电流 | 10-20 A / 2-5 A | 峰值/保持 |
+  | 壁面湿润比例 τ | 0.6-0.9 | 进气道喷射 |
+  | 壁面蒸发时间常数 | 0.1-1 s | 温度相关 |
+  | λ 控制目标 | 1.000 ± 0.005 | TWC 应用 |
+  | 失火检测阈值 | 1-2% 失火率 | OBD |
+  ## 8. 实现与集成要点
+  - 喷油任务同步：喷油脉宽在曲轴角度中断中更新，喷射事件提前典型 1-2 个齿周期计算，避免时序抖动。
+  - 油膜模型实现：Ricard 双状态模型按每缸独立维护，液相质量随温度蒸发，瞬态补偿与 λ 反馈分工（前馈为主、闭环修正）。
+  - 喷油器自适应：按缸记录长期/短期燃油修正，学习范围典型 ±5-10%，超限触发 DTC 而不是无限修正。
+  - 轨压控制：高压泵计量阀 PID 控制，前馈按喷油总量计算；轨压波动需补偿到喷油脉宽（ΔP 修正）。
+  - 多次喷射标定：预喷/主喷/后喷的油量、间隔与喷油时刻按转速-负荷 DOE 优化，兼顾 NOx/PM/噪声。
+  - GDI 湿壁控制：喷雾撞壁风险高的工况（低温、早喷）限制喷油时刻与油量，降低 PN 与机油稀释。
+  - 失效保护：喷油器驱动短路/卡滞时硬件切断该缸使能，独立监控通道验证切断结果并记录 DTC。
+  - 验收项：λ 稳态/瞬态精度、冷起动、喷油器流量一致性、失火与 OBD 阈值、国六排放。
+  - 标定数据交付：喷油器流量 MAP、开启延迟补偿表、油膜模型参数、各缸一致性修正与多次喷射 DOE 结果需版本化管理。
+  - 诊断数据交付：喷油器驱动波形判据、失火/自适应超限阈值、DTC 触发条件与冻结帧定义需形成规范文档。
+  - 台架与整车数据：λ 扫描、冷起动、瞬态加减速、国六排放与 OBD 验证结果需归档并支持回归对比。
+  - 项目评审点：喷油脉宽精度、λ 控制裕度、喷油器一致性、排放与 OBD 阈值四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 喷油失控须在 FTTI 内进入安全关断，喷油使能独立于主控制通道
+- 喷油脉宽精度须覆盖全轨压/温度/电压范围，确保 λ 控制精度
+- 瞬态补偿必须与空气路径模型同步，避免 λ 尖峰
+- 喷油器一致性自适应学习须有上下限，防止掩盖真实故障
+- 排放与 OBD 阈值须满足国六要求
+- 高压燃油系统需满足机械安全与泄漏防护要求
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ETAS INCA / AVL CONCERTO（喷油标定与数据采集）
+- 喷油器流量测试台与喷雾可视化系统
+- dSPACE/NI HIL（驱动故障注入与安全验证）
+- MATLAB/Simulink（油膜模型与 λ 控制建模）
+- Vector CANoe/CANalyzer（UDS/OBD 通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - fuel-injection
+- gdi
+- common-rail
+- lambda-control
 - iso-26262
-- autosar
+- obd

@@ -1,68 +1,126 @@
 name: catalytic-converter-006
-version: 1.0.0
+version: 2.0.0
 category: exhaust
 domain: automotive
 subcategory: catalytic-converter
-description: Expert skill in catalytic converter focusing on exhaust domain applications.
+description: 催化转化器技术与控制集成。覆盖三元催化器（TWC）贵金属配方与储氧材料、起燃与空燃比窗口、氧化催化器（DOC）与汽油颗粒捕集器（GPF）协同、催化器老化与 OBD 效率监测。
 use_cases:
-- EXHAUST system development
-- Catalytic Converter optimization
-- Production ECU implementation
+- TWC 贵金属（Pt/Pd/Rh）负载与储氧材料（CeO2）配方设计
+- 催化器起燃（light-off）特性与快速暖机策略匹配
+- λ 控制窗口与催化器转化效率（HC/CO/NOx）优化
+- GPF 捕集效率与再生策略对催化器的影响评估
+- DOC 在柴油机中的 HC/CO 氧化与 DPF 再生加热功能
+- 催化器热老化/硫中毒/机械损坏的诊断与 OBD 阈值标定
+- 国六/RDE 工况下催化器效率与排放符合性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 18352.6:2016（轻型车国六排放限值与 OBD 要求）
+- GB 17691:2018（重型柴油车国六排放要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 催化器效率监测 P0420）
+- EU 2018/858（欧盟车辆型式认证）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 催化器类型与结构
 
-  ## Core Competencies
+  | 类型 | 主要反应 | 载体/涂层 | 典型应用 |
+  |---|---|---|---|
+  | TWC | CO/HC 氧化，NOx 还原 | 陶瓷蜂窝，Pt/Pd/Rh + CeO2 | 汽油机 |
+  | DOC | HC/CO 氧化，NO→NO2 | 陶瓷蜂窝，Pt/Pd | 柴油机 |
+  | GPF | 颗粒物捕集 + TWC 涂层 | 壁流式 SiC/堇青石 | GDI 汽油机 |
+  | SCR（见 scr） | NH3 还原 NOx | Cu/Fe 沸石 | 柴油机 |
 
+  - 载体：陶瓷蜂窝（堇青石，400-900 cpsi）或金属箔；涂层（washcoat）提供高比表面积。
+  - 贵金属负载：典型 1-10 g/L（视机型与排放要求），Rh 主要负责 NOx 还原，Pd/Pt 负责氧化。
+  - 储氧材料（OSC）：CeO2-ZrO2 固溶体，在 λ 波动时储存/释放氧，拓宽高效窗口。
 
-  Expert in catalytic converter for automotive exhaust systems.
+  ## 2. 转化机理与起燃
 
+  - TWC 高效窗口：λ = 0.995-1.005（转化率 > 90%），偏离窗口 NOx 或 HC/CO 转化率急剧下降。
+  - 起燃温度（T50，转化率 50% 对应温度）：新鲜催化器典型 200-300 ℃，老化后上升 30-80 ℃。
+  - 快速起燃策略：点火推迟（提高排温）、二次空气喷射、电加热催化器（EHC）、紧耦合布置（close-coupled）。
+  - 热管理：催化器床温模型基于排温与质量流量估算，避免超温（> 900-1000 ℃ 烧结风险）。
 
-  ## Approach
+  ## 3. 老化机理
 
+  | 机理 | 原因 | 影响 |
+  |---|---|---|
+  | 热老化/烧结 | 高温（> 900 ℃） | 贵金属颗粒长大，活性下降 |
+  | 硫中毒 | 燃油/机油硫 | 活性位覆盖 |
+  | 磷/锌中毒 | 机油添加剂 | 涂层堵塞 |
+  | 机械损坏 | 振动/热冲击 | 载体破碎/通道堵塞 |
 
-  1. Analyze requirements against automotive standards
+  - 老化导致起燃温度升高、OSC 下降、转化效率降低；需要在 OBD 阈值中留出裕度。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. OBD 监测
 
-  3. Implement with safety and security considerations
+  - 原理：比较前后氧传感器信号动态。新鲜催化器 OSC 强，后氧信号变化平缓；失效催化器后氧信号接近前氧（快响应）。
+  - 指标：前后氧传感器信号比值/相位延迟/动态幅值，或"氧储存能力"积分。
+  - 阈值：转化效率低于典型 60-80% 触发 DTC P0420（催化器效率低于阈值）；阈值需按老化与温度标定。
+  - 监测条件：发动机暖机、稳态巡航、λ 闭环、无失火；需避免误报（燃油品质/传感器老化）。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 与 GPF/DOC 协同
 
+  - GDI 汽油机：GPF 捕集 PN，其 TWC 涂层同时处理气态排放；再生时排温升高（600-700 ℃），需保护催化器不过温。
+  - 柴油机：DOC 氧化 HC/CO 并将 NO 氧化为 NO2 促进下游 DPF 被动再生与 SCR 低温活性；DOC 起燃影响整机排放。
+  - 催化器背压：堵塞导致油耗与功率下降，需监测压差（GPF/DPF）。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：起燃曲线（T50）、转化效率 vs λ/温度/空速、老化加速试验（热老化循环）。
+  - 整车：WLTC/RDE 排放测试（国六）、OBD 阈值验证（劣化催化器件注入）。
+  - 耐久性：整车 16 万 km/排放耐久要求，催化器效率衰减验证。
+  - 诊断一致性：不同温度/燃油/驾驶条件下 OBD 误报率与漏报率评估。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 贵金属负载 | 1-10 g/L | 视机型 |
+  | 载体孔密度 | 400-900 cpsi | 陶瓷蜂窝 |
+  | TWC 高效 λ 窗口 | 0.995-1.005 | 转化率 > 90% |
+  | 新鲜催化器 T50 | 200-300 ℃ | HC/CO/NOx |
+  | 老化后 T50 上升 | 30-80 ℃ | 寿命末期 |
+  | 催化器超温阈值 | 900-1000 ℃ | 烧结风险 |
+  | OBD 效率阈值 | 60-80% | P0420 |
+  | GPF 再生温度 | 600-700 ℃ | 涂层保护 |
+  ## 8. 实现与集成要点
+  - 布置设计：紧耦合催化器（close-coupled）缩短起燃时间但热负荷高；底板催化器温度低但起燃慢，需组合布置。
+  - 载体选型：孔密度与壁厚影响背压、传热与捕集效率；高孔密度转化效率高但背压与热冲击风险增加。
+  - 涂层设计：Pt/Pd/Rh 比例按机型排放谱优化， CeO2-ZrO2 储氧材料用量决定 OSC 与 λ 窗口宽度。
+  - 床温模型：基于排温、质量流量与反应放热估算床温，超温时触发加浓/退点火/限扭保护。
+  - OBD 实现：前后氧传感器信号做时间对齐与积分比较，需排除加油事件、高负荷与传感器老化干扰。
+  - 老化验证：热老化循环（如 800-1000 ℃ 多小时）后测 T50 与 OSC 衰减，验证 OBD 阈值裕度。
+  - GPF 协同：再生时排温可达 600-700 ℃，需确认涂层与载体耐温，并评估再生频次对老化的影响。
+  - 验收项：起燃 T50、转化效率 vs λ/温度/空速、背压、OBD 触发率、国六 b 与 RDE 排放。
+  - 标定数据交付：床温模型参数、起燃策略、OSC 诊断阈值与老化补偿系数需按发动机与后处理配置分版本管理。
+  - 诊断数据交付：催化器效率、氧传感器响应、超温与 GPF 再生的 DTC 触发条件需形成矩阵。
+  - 台架与整车数据：T50、转化效率 vs λ/温度、老化后裕度、OBD 触发率与国六/RDE 结果需归档。
+  - 项目评审点：起燃时间、转化效率裕度、OBD 误报率与排放耐久四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 催化器转化效率须满足国六/RDE 全寿命要求
+- λ 控制精度须保证催化器工作在高效窗口
+- OBD 阈值须在老化/温度/燃油变化下保持鲁棒
+- 催化器热保护须防止烧结与热冲击损坏
+- GPF/DOC 再生温度须与催化器耐温上限协调
+- 排放耐久须覆盖法规要求的里程/时间
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 排放测试台架（气体排放与起燃曲线测试）
+- 整车转鼓与 RDE 测试系统
+- ETAS INCA / AVL CONCERTO（排放数据与标定）
+- dSPACE/NI HIL（OBD 故障注入）
+- 催化器老化试验台（热老化循环）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - exhaust
 - catalytic-converter
-- iso-26262
-- autosar
+- twc
+- doc
+- gpf
+- obd
+- china-6

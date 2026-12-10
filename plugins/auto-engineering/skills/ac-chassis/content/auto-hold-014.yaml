@@ -1,68 +1,114 @@
 name: auto-hold-014
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: auto-hold
-description: Expert skill in auto hold focusing on chassis domain applications.
+description: Auto Hold 自动驻车控制系统。覆盖基于 ESC/EPB 的液压保压与释放逻辑、停车与起步触发条件（车速门限、踏板力、挡位、安全带/门状态）、坡度补偿与蠕行扭矩前馈、驾驶员离脚过渡标定，以及溜车防护与 ASIL 功能安全降级策略。
 use_cases:
-- CHASSIS system development
-- Auto Hold optimization
-- Production ECU implementation
+- 基于 ESC 液压单元的自动保压（Auto Hold）与EPB 协同驻车逻辑开发
+- 停车触发条件设计：车速低于门限、制动踏板力超阈值、挡位 D/R、安全带与门状态判定
+- 坡道起步释放时机与蠕行扭矩/驱动力前馈匹配，抑制后退溜车（Roll-back < 30 mm）
+- 长时间驻车（> 3 min）自动切换 EPB 电机驻车与液压卸压策略
+- 拥堵跟车工况下 Auto Hold 激活/释放频繁切换的平顺性标定
+- 溜车防护与失败降级：坡度传感器失效、压力保持不足、意外释放的检测与告警
+- HIL 与整车坡道试验（±10%/±20% 坡）验证释放冲击与驻车可靠性
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，驻车与自动驻车相关条款）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法）
+- ISO 26262:2018（Auto Hold 功能安全，ASIL-B/C，防溜车安全目标）
+- ISO 21448:2022（SOTIF，坡度误判导致非预期释放）
+- ISO 14229-1:2020（UDS 诊断，Auto Hold 状态与故障码）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/DTC、FiM 降级、E2E 保护）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  Auto Hold 通常不独立配置执行器，而是复用 ESC/ESP 的液压控制单元（HCU）与轮速/压力传感器，并与 EPB（电子驻车制动）协同。控制主体一般是 ESC ECU 内的一个功能 SWC。
 
+  | 输入信号 | 来源 | 用途 |
+  |---|---|---|
+  | 轮速 / 车速 | 轮速传感器（通过 ESC） | 停车判定（v < 门限） |
+  | 制动主缸压力 | 压力传感器 | 驾驶员制动意图、保压目标 |
+  | 加速度/坡度 | 纵向加速度传感器或 IMU | 坡度补偿、溜车检测 |
+  | 挡位 / 油门开度 | TCU / EMS（CAN） | 释放条件、驱动力前馈 |
+  | 安全带 / 车门状态 | 车身控制器（CAN/LIN） | 激活许可条件 |
+  | EPB 状态 | EPB ECU（CAN） | 长时间驻车切换 |
 
-  Expert in auto hold for automotive chassis systems.
+  ## 2. 状态机与触发逻辑
 
+  状态：待命（Standby）→ 保持待机（Armed）→ 激活保持（Hold）→ 释放（Release）→ 退出。
 
-  ## Approach
+  1. Arming：车速由高降低、驾驶员深踩制动使 v < 2-3 km/h 且主缸压力 > 2-5 MPa，满足安全带系好、车门关闭、挡位 D/R → 进入 Armed，仪表点亮 Auto Hold 指示灯。
+  2. Hold：驾驶员松开制动踏板，ESC 通过常闭阀隔离主缸、保持轮缸压力（典型保持压力 = 停车时轮缸压力 ± 0.5 MPa），车辆静止。
+  3. Release：检测到驾驶员踩油门且驱动扭矩 > 坡道阻力 + 迟滞裕度（典型油门开度 > 8-15%，扭矩 > 50-150 N·m）→ 逐步卸压释放，避免点头与后溜。
+  4. 长时间驻车：Hold 持续 > 3-5 min 或驾驶员请求 → 切至 EPB 电机驻车，液压卸压以降低能耗与阀长期通电发热。
 
+  ## 3. 坡度补偿与平顺性
 
-  1. Analyze requirements against automotive standards
+  - 坡度估计：a_long 经低通滤波（截止 1-2 Hz）与静止状态标定零偏得到坡度角，分辨率约 ±0.5%。
+  - 保压目标：Flat 路面保压可适度降低（省油、减少刹车片 rust judder），坡道按 m·g·sin(θ) 折算附加密度，典型保持轮缸压力 1-6 MPa。
+  - 释放扭矩前馈：T_ff = m·g·sin(θ)·R_wheel / i_drive，前馈叠加使松刹到起步的冲击（jerk）< 3-5 m/s³。
+  - 溜车判据：静止状态下若轮速反向 > 0.3-0.5 km/h 持续 0.3-0.5 s → 判定溜车，立即补压。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 关键参数表（设计参考区间）
 
-  3. Implement with safety and security considerations
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 停车触发车速 | 2-3 km/h | 低于此值允许进入 Hold |
+  | 触发主缸压力 | 2-5 MPa | 驾驶员明确制动意图 |
+  | 保持轮缸压力 | 1-6 MPa | 随坡度自适应 |
+  | 释放油门开度阈值 | 8-15% | 结合扭矩前馈 |
+  | 长驻车切换时间 | 3-5 min | 切换 EPB |
+  | 溜车检测轮速阈值 | 0.3-0.5 km/h | 持续 0.3-0.5 s |
+  | 释放冲击 jerk | < 3-5 m/s³ | 主观平顺性 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与安全机制
 
+  - 坡度信号错误/IMU 失效：降级为保守固定保压 + 依赖轮速溜车检测，禁止 Auto Hold 功能并提示驾驶员。
+  - 压力保持不足（阀泄漏、 pressuresink）：监测轮缸压力衰减率 > 0.5 MPa/s → 补压或切 EPB。
+  - 意外释放（油门误触、CAN 信号错误）：Release 需油门+挡位+扭矩多条件仲裁，E2E 保护扭矩/挡位信号。
+  - 安全状态：任何不确定故障时退出 Auto Hold，回到常规行车制动，驾驶员始终可踩踏板接管。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - HIL：模拟坡度 ±20%、压力传感器漂移、油门/挡位 CAN 信号丢失，验证 Hold/Release 状态机与降级。
+  - 整车坡道：±10%/±20% 坡道反复停车-起步，测量后溜距离（目标 < 30 mm）与释放冲击。
+  - 拥堵工况：低速频繁启停 100 次，评估平顺性与误触发率。
+  - 标准符合性：ECE R13-H / GB 21670 制动认证、ISO 26262 安全目标验证与故障注入。
 
-  - Technical specification
+  ## 7. 集成与标定流程
 
-  - Implementation (C/C++/Model)
+  Auto Hold 与 EPB、ESC、EMS/VCU 深度耦合，需明确状态仲裁与超时策略。典型标定流程：
+  1. 静态标定纵向加速度传感器零偏（±0.05g 内），消除坡度估计误差；
+  2. 不同坡度（0/±10%/±20%）下标定保持压力与释放扭矩门限；
+  3. 拥堵工况 100 次启停，统计误触发率（目标 < 1%）与平均后溜量；
+  4. EPB 切换时机标定，避免液压卸压与电机驻车之间的制动力空窗（< 0.1g 波动）。
+  人机交互：仪表指示灯、蜂鸣提示与驾驶员接管逻辑需符合整车 HMI 规范；驾驶员解开安全带或开门时应退出 Hold 并提示。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 驾驶员可随时踩制动踏板或油门接管，接管优先级最高
+- 防溜车安全目标需达到 ASIL-B/C（依整车主机制动安全目标）
+- 实时性：保压/释放控制周期 10-20 ms，轮速监测 ≤ 10 ms
+- 网络安全：油门开度、挡位、扭矩请求信号需 E2E 保护
+- 与 EPB/ESC/EMS/TCU 多 ECU 协同，接口需明确仲裁与超时策略
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（状态机建模、控制策略仿真）
+- Vector CANoe/CANalyzer（总线仿真、诊断与信号故障注入）
+- dSPACE/NI HIL（坡度/压力/轮速场景注入）
+- ETAS INCA（标定 Hold/Release 阈值）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC 配置、Dem/DTC、E2E）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
 - auto-hold
+- hill-start
+- esc
+- epb
 - iso-26262
-- autosar
+- vehicle-dynamics

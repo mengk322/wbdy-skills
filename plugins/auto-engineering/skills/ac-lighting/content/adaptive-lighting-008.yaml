@@ -1,68 +1,85 @@
 name: adaptive-lighting-008
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: adaptive-lighting
-description: Expert skill in adaptive lighting focusing on lighting domain applications.
+description: 自适应照明系统（AFS/ADB）。覆盖自适应前照灯系统（随动转向/光型调节）、自适应远光（ADB）防眩目控制、摄像头目标识别与遮光分区、以及 ECE R123/R152 法规验证。
 use_cases:
-- LIGHTING system development
-- Adaptive Lighting optimization
-- Production ECU implementation
+- AFS 随动转向与光型调节（城乡/高速/弯道模式）
+- ADB 自适应远光防眩目（对向车/前车遮光）算法
+- 摄像头/图像传感器目标检测与光斑投影控制
+- 矩阵/像素 LED 分区遮光的分辨率与响应设计
+- ADB 误/漏遮光 SOTIF 场景与功能安全分析
+- AFS/ADB 配光法规（ECE R123/R152）符合性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- UNECE R123（自适应前照灯系统 AFS）
+- UNECE R152（AEBS 与 ADB 相关要求）
+- UNECE R48（照明装置安装）
+- ISO 21448 SOTIF（ADB 误/漏遮光场景）
+- ISO 26262:2018（ADB 控制功能安全）
+- ISO/SAE 21434:2021（摄像头/通信安全）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  自适应照明包含 AFS（光型随动）与 ADB（远光自适应），由前摄像头、ECU、LED 模组与执行机构组成。
 
+  | 子系统 | 关键器件 | 典型参数 |
+  |---|---|---|
+  | 前摄像头 | 1-8 MP，30-60 fps | 检测对向/前车灯与反光标识 |
+  | AFS 执行器 | 步进电机/伺服 | 水平 ±15°，垂直调节 |
+  | LED 模组 | 多区段/像素 | 矩阵 5-100+ 分区 |
+  | ADB 响应 | < 100-300 ms | 目标检测到遮光 |
+  | 遮光分辨率 | 数度（矩阵）/像素级 | 避免眩目又保留照明 |
 
-  Expert in adaptive lighting for automotive lighting systems.
+  ## 2. AFS 工作原理
 
+  - 随动转向：根据方向盘转角与车速，前照灯水平旋转（低速大角度，高速小角度），照亮弯道内侧。
+  - 光型调节：按工况切换光型——城市（宽近场）、高速（远窄）、弯道（偏转）、恶劣天气（防眩）；调节垂直倾角补偿载荷与路面坡度。
+  - 输入：转向角、车速、俯仰、雨量/光照传感器。
 
-  ## Approach
+  ## 3. ADB 工作原理
 
+  - 目标检测：前摄像头识别对向车与前车的车灯/尾灯与位置，输出目标方位角与距离。
+  - 遮光控制：在远光光束中形成"暗区"避开目标车辆，其余区域保持远光照明（矩阵 LED 关闭对应区段或降低亮度）。
+  - 动态更新：目标移动时暗区随之移动；目标消失后恢复远光（带迟滞防闪烁）。
+  - 像素级（如 DLP/µLED）可实现任意形状暗区，矩阵级按区段近似。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全机制与 SOTIF
 
-  2. Design solution following AUTOSAR patterns
+  - 误遮光（把路灯/标识误判为车灯导致远光频繁关闭）与漏遮光（未遮导致眩目其他驾驶员）为 SOTIF 重点。
+  - 目标置信度与跟踪（多帧确认）减少误检；雨雾/逆光/隧道口等场景专项验证。
+  - 摄像头遮挡/污染检测（镜头清洁提醒），失效时降级为近光或普通远光（安全状态）。
+  - 功能安全：遮光执行器故障（卡滞）检测；ADB ECU 与摄像头通信 E2E 保护。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 配光测试（ECE R123 AFS 光型、R48 安装要求）与暗区形状测量。
+  - 实车/Closed-track 场景：对向车/前车/路口/行人/自行车/雨雾，验证遮光准确性与响应时间。
+  - SOTIF 场景库覆盖误/漏遮光；故障注入（摄像头失效/通信错误）验证降级。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- AFS/ADB 配光须符合 ECE R123/R48 并安装正确
+- ADB 遮光响应须 < 100-300 ms，暗区须避免眩目其他交通参与者
+- 须通过场景库验证误/漏遮光（SOTIF）含雨雾/逆光场景
+- 摄像头污染/失效须检测并降级到安全照明状态
+- ADB 控制与通信须具备功能安全机制（E2E/故障诊断）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 配光测试系统（暗室/分布光度计）
+- MathWorks/摄像头算法开发（目标检测与跟踪）
+- dSPACE/NI HIL（ADB 控制与故障注入）
+- Vector CANoe（通信与诊断测试）
+- 封闭式试验场（对向车/前车场景）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - adaptive-lighting
-- iso-26262
-- autosar
+- afs
+- adb
+- matrix-led
+- glare-free
+- sotif

@@ -1,68 +1,95 @@
 name: airbag-systems-015
-version: 1.0.0
+version: 2.0.0
 category: safety
 domain: automotive
 subcategory: airbag-systems
-description: Expert skill in airbag systems focusing on safety domain applications.
+description: 安全气囊（SRS）系统架构与点爆控制。覆盖 ACU 安全控制器、前向/侧向/卫星加速度传感器、碰撞判别算法、多级气体发生器与气囊模块、乘员分类与坐姿检测、以及 ASIL-D 点爆安全路径与冗余电源设计。
 use_cases:
-- SAFETY system development
-- Airbag Systems optimization
-- Production ECU implementation
+- 正面/侧面/帘式气囊的 ACU 布置与传感器拓扑设计
+- 碰撞判别算法（加速度积分、速度变化量 ΔV、能量阈值）标定
+- 多级气体发生器（双级/三级）点火时序与乘员伤害优化
+- 乘员分类系统 OCS（体重/坐姿/安全带状态）与气囊抑制策略
+- ASIL-D 点爆回路：冗余点火电容、安全关断与假点爆防护
+- 气囊系统 DTC 诊断、碰撞数据记录 EDR 与法规型式认证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（SRS 点爆功能安全，ASIL-D，FTTI 典型 10-30 ms）
+- UNECE R94（正面碰撞乘员保护）
+- UNECE R95（侧面碰撞乘员保护）
+- FMVSS 208（美国乘员碰撞保护法规）
+- ISO 21448:2022 SOTIF（非碰撞场景误点爆防护）
+- ISO 14229 UDS（ACU 诊断服务 0x19/0x2E/0x31）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  SRS 由 ACU（安全气囊控制单元）、碰撞传感器、气囊模块（气体发生器+气袋）、乘员分类系统与安全带预紧器组成。ACU 通常布置于中央通道，集成中央加速度传感器与安全逻辑。
 
+  | 子系统 | 关键器件 | 典型参数 |
+  |---|---|---|
+  | 中央加速度传感器 | 三轴 MEMS ±50 g | 采样 1-2 kHz，分辨率 12-16 bit |
+  | 卫星传感器（前碰） | 单/双轴 ±100 g | 布置于前纵梁/前保 |
+  | 压力传感器（侧碰） | 门腔压力 0-100 kPa | 响应 < 1 ms，优于加速度 |
+  | 点火电容 | 2×470-2200 µF | 冗余充电，电压 25-35 V |
+  | 气体发生剂 | 硝酸铵/叠氮化钠 | 产气量按气袋容积匹配 |
+  | 气袋容积 | 驾驶 60-90 L / 副驾 120-200 L | 帘式 20-40 L |
 
-  Expert in airbag systems for automotive safety systems.
+  ## 2. 工作原理与判别算法
 
+  - 碰撞判别：对加速度做滑动窗口积分得到 ΔV，结合峰值加速度、能量（速度平方积分）与波形特征的多判据融合。前碰典型阈值 ΔV 15-25 km/h 触发，对应 20-35 ms 内决策。
+  - 分级点爆：多级气体发生器按碰撞严重度输出不同点火电流与级间延时（典型 5-30 ms），低烈度仅一级以降低伤害。
+  - 侧碰判别：门压传感器上升速率 + 侧向加速度 + B 柱加速度三判据，判定时间需 < 10-15 ms（侧碰生存空间小）。
+  - 安全带状态耦合：未系安全带时点爆阈值与时间提前，预紧器先于气囊 5-10 ms 触发。
 
-  ## Approach
+  ## 3. 安全机制（ISO 26262 ASIL-D）
 
+  - 冗余传感器与交叉校验：中央与卫星传感器物理同源校验，偏差超限禁止点爆。
+  - 点火回路诊断：点火丝电阻监测（典型 1-3 Ω），短路/开路检测；点火开关（SCR/MOSFET）双器件串联，单点失效不会误点爆。
+  - 冗余电源：主电容 + 备用电容，掉电时由备用电容维持点火能量；点火母线独立熔断。
+  - Safing 逻辑：加速度 safing 传感器作为独立使能条件，与主判据 AND 后才允许点爆，防止单点传感器故障误触发。
+  - 看门狗与程序流监控：窗口看门狗 + 逻辑看门狗，点爆决策任务运行在受监控的高优先级区。
+  - 失效安全：检测到 ACU 内部危险故障时禁止点爆（安全状态），点亮 SRS 灯并记录 DTC。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 失效模式与影响
 
-  2. Design solution following AUTOSAR patterns
+  | 失效模式 | 影响 | 安全机制 | ASIL |
+  |---|---|---|---|
+  | 传感器零漂 | 误点爆/漏爆 | 交叉校验+safing | D |
+  | 点火电容失效 | 无法点爆 | 冗余电容+诊断 | D |
+  | SCR 短路 | 误点爆 | 双开关串联 | D |
+  | 气袋泄漏 | 保护不足 | 完整性检测 | B |
+  | OCS 误判 | 错误抑制 | 多传感融合 | D |
 
-  3. Implement with safety and security considerations
+  ## 5. 验证方法
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 传感器阶跃/冲击标定：冲击台与跌落台验证线性度、带宽与饱和特性。
+  - 台架点爆试验：气囊模块静态点爆测量展开时间（典型 20-40 ms）、峰值压力与气袋形态。
+  - 整车碰撞试验：正面 100% 刚性壁、40% 偏置、侧面移动壁障，测量假人 HIC/胸部加速度与位移（符合 R94/R95）。
+  - HIL 故障注入：注入传感器漂移、通信丢失、电源跌落，验证 FTTI 与安全状态。
+  - DO-178/ISO 26262 确认措施：ASIL-D 独立评审、故障注入覆盖率（诊断覆盖 ≥ 99%）、FMEDA 计算随机硬件失效概率。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 点爆安全状态为禁止点火，须满足 ASIL-D 单点故障度量 ≥ 99%
+- 碰撞判别须在主判据与 safing 判据独立的前提下完成，FTTI 10-30 ms
+- 点火回路需双器件隔离，任何单点短路/开路不得产生误点爆
+- 气袋展开时间与伤害指标须满足 R94/R95/FMVSS 208 法规限值
+- OCS 抑制逻辑须覆盖儿童座椅与离位乘员，避免错误抑制有效保护
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（碰撞算法建模与 MIL/SIL 仿真）
+- dSPACE/NI HIL（ACU 故障注入与实时闭环测试）
+- Vector CANoe（总线通信与诊断测试）
+- LS-DYNA（气囊展开与乘员伤害仿真）
+- Polyspace（ASIL-D 静态代码分析）
+- 冲击台/跌落台与整车碰撞试验设施
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - safety
-- airbag-systems
+- airbag
+- srs
 - iso-26262
-- autosar
+- asil-d
+- crash-sensor
+- inflator

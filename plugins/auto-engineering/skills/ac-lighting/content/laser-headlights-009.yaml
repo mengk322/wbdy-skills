@@ -1,68 +1,84 @@
 name: laser-headlights-009
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: laser-headlights
-description: Expert skill in laser headlights focusing on lighting domain applications.
+description: 激光前照灯技术。覆盖激光激发荧光（Laser-Activated Phosphor）白光光源、蓝激光二极管与荧光体、光路与热管理、远光照射与自适应控制、以及 IEC 60825 激光安全与 ECE 法规验证。
 use_cases:
-- LIGHTING system development
-- Laser Headlights optimization
-- Production ECU implementation
+- 激光二极管（蓝光）与荧光体白光转换原理与光路设计
+- 激光模组热管理（散热/温度监控/降额）
+- 远光高亮照射与光型控制（配合 AFS/ADB）
+- 激光安全防护（Class 1/4，联锁/防直视）设计
+- 激光前照灯故障诊断与降级（切 LED 备用）
+- IEC 60825 与 ECE R48/R112 合规验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- IEC 60825-1:2014（激光产品安全分级）
+- UNECE R48（照明装置安装）
+- UNECE R112（近光前照灯，适用性）
+- ISO 26262:2018（激光安全联锁功能安全）
+- ISO 16750（电气环境）
+- IEC 62471（灯和灯系统光生物安全）
+instructions: |
+  ## 1. 工作原理
 
-  ## Core Competencies
+  激光前照灯采用蓝光激光二极管（典型 450 nm）激发荧光体（Phosphor，如 YAG:Ce），产生高强度白光，再经反射镜/透镜投射。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 激光二极管 | 蓝光 ~450 nm，数 W 光功率 | 多颗阵列 |
+  | 荧光体转换 | 蓝光→白光，效率 50-70% | 耐高温荧光陶瓷 |
+  | 光通量 | 高（远光可达数万 cd） | 照射距离 > 300-600 m |
+  | 工作温度 | 荧光体 < 150-200 °C | 过温降额 |
+  | 激光等级 | 模组内部 Class 4，整灯 Class 1 | 需联锁防护 |
 
-  Expert in laser headlights for automotive lighting systems.
+  ## 2. 光路与热管理
 
+  - 光路：激光二极管 → 准直透镜 → 荧光体（反射/透射式）→ 白光 → 反射镜/透镜 → 远光光型。
+  - 荧光体承受高功率密度，需高热导基板（陶瓷/蓝宝石）与散热设计；温度过高导致光衰与色偏，需监控与降额。
+  - 与 LED 近光组合：激光主要用于远光（超远照射），近光仍用 LED（可靠、即时）。
 
-  ## Approach
+  ## 3. 安全机制（激光安全）
 
+  - 激光为 Class 4（直视危险），整灯需设计为 Class 1（正常使用无危害）：封闭光路 + 联锁（打开灯罩自动断电）。
+  - 故障检测：激光驱动电流/温度/荧光体状态监控，异常立即关断激光（硬件独立关断路径）。
+  - 降级：激光故障时切换到 LED 备用远光（保证基本照明），报 DTC 并提示。
+  - 功能安全（ISO 26262）：关断路径 ASIL 定级，防止激光失控照射。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 自适应控制
 
-  2. Design solution following AUTOSAR patterns
+  - 激光远光配合 AFS/ADB：按工况开关激光远光（高速/无对向车时全开），会车/跟车时关闭或降低（防眩）。
+  - 响应时间：激光点亮 < 0.1-0.5 s，比 HID 快。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 激光安全测试（IEC 60825-1 分级、联锁有效性、故障态辐射测量）。
+  - 配光测试（ECE R48/R112 光强/照射距离）与光生物安全（IEC 62471）。
+  - 热测试（荧光体温度/光衰/降额）与环境可靠性（ISO 16750）。
+  - 故障注入（激光过流/过温/联锁断开）验证关断与降级（HIL）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 激光整灯须满足 IEC 60825-1 Class 1，具封闭光路与联锁防护
+- 激光故障须硬件独立关断并降级到 LED 备用远光
+- 荧光体须热监控与降额，防止光衰与色偏
+- 激光远光须配合 AFS/ADB 防眩目
+- 须通过配光（ECE R48/R112）与光生物安全（IEC 62471）验证
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 激光功率计与光谱仪（激光安全与光色测试）
+- 配光测试系统（暗室/光度计）
+- dSPACE/NI HIL（激光控制与故障注入）
+- 热成像与结温测试设备
+- IEC 60825 合规测试设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - laser-headlights
-- iso-26262
-- autosar
+- laser-diode
+- phosphor
+- iec-60825
+- class-1
+- eye-safety

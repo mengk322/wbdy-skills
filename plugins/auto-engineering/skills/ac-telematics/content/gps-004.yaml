@@ -1,68 +1,85 @@
 name: gps-004
-version: 1.0.0
+version: 2.0.0
 category: telematics
 domain: automotive
 subcategory: gps
-description: Expert skill in gps focusing on telematics domain applications.
+description: 全球导航卫星系统（GNSS/GPS）技术。覆盖 GPS/北斗/GLONASS/Galileo 多星座接收、定位解算、差分定位（DGPS/RTK）、多路径与遮挡处理、GNSS/惯导组合导航与抗干扰。
 use_cases:
-- TELEMATICS system development
-- Gps optimization
-- Production ECU implementation
+- GNSS 接收机（多星座/多频点）架构与卫星信号捕获跟踪
+- 定位解算（伪距/多普勒）与 DOP/精度评估
+- RTK/差分定位（厘米级）与基准站/网络 RTK
+- 城市峡谷/隧道多路径与遮挡（NLOS）缓解
+- GNSS/INS 紧组合导航与失锁续导
+- GNSS 抗干扰/防欺骗（Anti-jamming/Spoofing）与诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- IS-GPS-200/IS-GPS-800（GPS 信号接口）
+- RTCM 10403（RTK 差分数据格式）
+- NMEA 0183 / NMEA 2000（定位数据输出）
+- ISO 16750（电气环境）
+- ISO/SAE 21434:2021（防欺骗安全）
+- RTCM/ITU-R（卫星导航标准）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  GNSS 接收机由天线（有源，含 LNA）、射频前端、基带（捕获/跟踪）、定位解算与输出接口组成。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 星座 | GPS/BeiDou/GLONASS/Galileo | 多星座增星 |
+  | 频点 | L1/L2/L5 | 多频消电离层 |
+  | 定位精度 | 单机 2-10 m / RTK 厘米级 | 视环境 |
+  | 更新率 | 1-20 Hz | 高动态应用 |
+  | 灵敏度 | -160 dBm（捕获） | 弱信号 |
+  | 冷启动 TTFF | < 30-60 s | 辅助 AGNSS 更快 |
 
-  Expert in gps for automotive telematics systems.
+  ## 2. 定位原理
 
+  - 伪距定位：接收 ≥ 4 颗卫星，解算三维位置与钟差；DOP（几何精度因子）评估几何质量（HDOP < 2 优）。
+  - 差分定位：DGPS（米级）/RTK（厘米级）利用基准站校正电离层/对流层/轨道误差；网络 RTK（NRTK）通过蜂窝下发改正数。
+  - 多星座/多频提升可用性与精度（城市可见星数增加）。
 
-  ## Approach
+  ## 3. 误差与缓解
 
+  - 多路径/NLOS：城市峡谷中信号反射（多路径）与遮挡（NLOS）导致定位偏差（可达数十米），需 RAIM/滤波/3D 地图辅助/信号质量（C/N0）加权剔除。
+  - 隧道/地下：GNSS 失锁，依赖 INS（惯导）续导（组合导航），出隧道后重捕。
+  - 电离层/对流层：双频消除一阶电离层误差；模型校正对流层。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 组合导航与安全
 
-  2. Design solution following AUTOSAR patterns
+  - GNSS/INS 紧组合：用卡尔曼滤波融合伪距/多普勒与 IMU（加速度计/陀螺），失锁时保持短时定位（漂移随时间增长，典型 IMU 等级决定 10-60 s 可用）。
+  - 抗干扰/防欺骗：检测异常信号功率/一致性（RAIM、多星座交叉校验）识别欺骗（Spoofing）；天线抗干扰（扼流圈/自适应调零）；符合 ISO/SAE 21434 安全要求。
+  - 诊断：卫星数/DOP/失锁状态上报，异常报 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 射频与定位测试（GNSS 模拟器，静态/动态轨迹）验证精度与 TTFF。
+  - 外场路测（城市/高速/隧道）验证多路径/失锁续导与 RTK 收敛。
+  - 抗干扰/防欺骗测试（信号注入）验证检测能力。
+  - 环境（ISO 16750）与通信（NMEA/数据接口）测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 定位解算须评估 DOP 与精度，多星座多频提升可用性
+- 多路径/NLOS 须通过信号质量加权/RAIM/地图辅助缓解
+- 失锁须 GNSS/INS 组合续导，满足隧道场景需求
+- 须具备抗干扰/防欺骗检测（ISO/SAE 21434）
+- 定位数据接口须符合 NMEA/RTCM 标准并诊断异常
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- GNSS 卫星信号模拟器（Spirent/Keysight）
+- RTK 基准站与 NRTK 服务测试
+- 惯导/GNSS 组合导航测试平台
+- 外场路测与真值系统（高精度参考）
+- 抗干扰/防欺骗信号注入测试设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - telematics
 - gps
-- iso-26262
-- autosar
+- gnss
+- rtk
+- ins
+- localization
+- anti-spoofing

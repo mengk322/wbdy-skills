@@ -1,68 +1,85 @@
 name: alarm-005
-version: 1.0.0
+version: 2.0.0
 category: security-systems
 domain: automotive
 subcategory: alarm
-description: Expert skill in alarm focusing on security-systems domain applications.
+description: 车辆防盗报警系统（VAS）。覆盖周界监测（门/窗/发动机盖/行李箱开关）、车内超声波/倾斜传感器、408 报警协议、警号与灯光闪烁、以及误报抑制与诊断。
 use_cases:
-- SECURITY-SYSTEMS system development
-- Alarm optimization
-- Production ECU implementation
+- 周界传感器（门/锁/发动机盖/行李箱）监测与布防逻辑
+- 车内超声波（IDS）与倾斜（Tilt）传感器检测入侵/拖车
+- 防盗报警协议（如 408/VAG 类）与认证
+- 声光报警（警号/危险灯）触发与时长控制
+- 误报抑制（宠物/风/儿童）与灵敏度标定
+- 报警系统诊断（DTC）与电源/备用电池管理
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO/SAE 21434:2021（防盗系统网络安全）
+- UNECE R155（CSMS 网络安全法规）
+- ISO 26262:2018（报警相关功能安全评估）
+- ISO 14229 UDS（诊断服务）
+- ISO 16750（电气环境）
+- CISPR 25（EMC）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  防盗报警系统由 BCM/独立报警控制器、周界开关（门/盖/锁）、超声波传感器（IDS）、倾斜传感器、警号与状态指示灯组成。
 
+  | 传感器 | 检测对象 | 典型参数 |
+  |---|---|---|
+  | 门/盖开关 | 非法开启 | 双状态 |
+  | 超声波 IDS | 车内移动（破窗） | 频率 32-40 kHz |
+  | 倾斜传感器 | 拖车/顶起 | 加速度阈值 |
+  | 警号 | 声光报警 | 100-120 dB，定时 |
 
-  Expert in alarm for automotive security-systems systems.
+  ## 2. 工作原理
 
+  - 布防：锁车后延时（典型 10-30 s）进入布防，传感器激活；解锁或合法进入时撤防。
+  - 周界监测：布防状态下门/发动机盖/行李箱被非法打开 → 触发报警。
+  - 超声波监测：检测车内异常移动（如破窗伸手），需抑制误报（宠物/气流/阳光热流）——通过灵敏度与双区检测。
+  - 倾斜监测：检测车辆被顶起/拖走（角度变化 > 阈值），触发报警。
+  - 报警输出：警号鸣叫 + 危险灯闪烁（典型 30 s-数 min），并可通过蜂窝发送远程通知（网联车）。
 
-  ## Approach
+  ## 3. 误报抑制
 
+  - 误报是防盗系统关键问题（宠物留车内、强风/雷声/过往车辆震动）会导致用户关闭功能。
+  - 措施：超声波灵敏度可调/关闭（Pet Mode）、双传感器确认（周界+超声）、自适应阈值、事件确认延时。
+  - 标定：实车验证各类误报源场景，优化阈值与算法。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 报警系统须防篡改（剪线/屏蔽）：电源备份、线路监测、防拆开关；诊断开路/短路。
+  - 网络安全（ISO/SAE 21434, R155）：遥控布防/撤防信号须鉴权防重放（与 keyless-entry 协同），防止非法撤防。
+  - 报警状态/触发记录 DTC；备用电池保证断电时报警。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 功能测试：布防/撤防/各类入侵触发/报警输出（HIL + 整车）。
+  - 误报测试：宠物/风/震动/阳光等场景灵敏度验证。
+  - 安全测试：剪线/重放攻击/防拆验证。
+  - 环境（ISO 16750）与 EMC（CISPR 25）测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 布防/撤防信号须鉴权防重放（ISO/SAE 21434, R155）
+- 超声波/倾斜传感器须抑制误报（宠物/风/拖车场景）
+- 报警系统须防篡改（剪线/短路/防拆）并有备用电源
+- 周界与入侵检测须多传感器交叉确认
+- 须通过误报场景实车验证与功能安全评估
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（布防/撤防通信与诊断）
+- dSPACE/NI HIL（报警逻辑与故障注入）
+- 超声波/倾斜传感器标定设备
+- 网络安全渗透测试工具（重放攻击）
+- 整车误报场景测试（宠物/风/震动）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - security-systems
 - alarm
-- iso-26262
-- autosar
+- anti-theft
+- ultrasonic
+- tilt-sensor
+- false-alarm
+- vsas

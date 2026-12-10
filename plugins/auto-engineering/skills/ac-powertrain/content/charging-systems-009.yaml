@@ -1,68 +1,131 @@
 name: charging-systems-009
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: charging-systems
-description: Expert skill in charging systems focusing on powertrain domain applications.
+description: 电动汽车交流/直流充电系统与桩车交互协议。覆盖 GB/T 18487.1 导引电路、GB/T 27930 与 ISO 15118 握手流程、OBC/DC-DC 拓扑、充电曲线与热约束、绝缘检测、充电安全与互操作测试。
 use_cases:
-- POWERTRAIN system development
-- Charging Systems optimization
-- Production ECU implementation
+- 交流慢充 CP/PP 导引电路设计与充电桩兼容性判定（7 kW/11 kW/22 kW）
+- 直流快充 GB/T 27930 报文握手、充电准备/充电/结束阶段状态机开发
+- ISO 15118 即插即充与车网互动（V2G）通信栈集成
+- 充电电流/电压曲线标定（SOC 分段恒流-恒压、温度与 SOH 降额）
+- 充电机绝缘检测、接地故障与充电枪电子锁互锁逻辑实现
+- 车载充电机 OBC（PFC + LLC/CLLC）效率与功率因数优化
+- 充电异常（通信超时、枪未锁、绝缘下降）的故障诊断与降级
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB/T 18487.1:2023（电动汽车传导充电系统通用要求）
+- GB/T 27930:2015（非车载传导式充电机与 BMS 通信协议）
+- ISO 15118-2:2015 / ISO 15118-20:2022（车桩通信与 V2G）
+- IEC 61851-1:2017（传导充电系统控制导引电路）
+- GB/T 20234.3:2015（直流充电接口）
+- ISO 17409:2020（传导充电连接安全要求）
+instructions: |
+  ## 1. 充电系统组成
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型规格 |
+  |---|---|---|
+  | 充电枪/接口 | 机械连接、CP/PP 导引、电子锁 | AC 7-22 kW；DC 50-350 kW |
+  | OBC | AC→DC，PFC + 隔离 DC-DC | 3.3/7/11/22 kW，效率 > 94% |
+  | 非车载充电机 | AC/DC 整流 + DC/DC 模块 | 功率模块 15-30 kW 并联 |
+  | BMS 充电控制 | 充电需求、SOC/温度保护、绝缘监测 | 与充电机通过 CAN/PLC 通信 |
+  | 高压配电盒 PDU | 接触器、熔断器、预充回路 | 400 V / 800 V 平台 |
 
+  ## 2. 交流充电导引（GB/T 18487.1 / IEC 61851）
 
-  Expert in charging systems for automotive powertrain systems.
+  - CP（控制导引）信号：充电桩通过 1 kHz PWM 占空比宣告最大电流。典型 mapping：10% → 6 A，16% → 10 A，50% → 32 A，80% → 51 A；占空比 < 5% 或 > 96% 为异常状态。
+  - 电压判据：CP 状态 S1（12 V，未连接）→ S2（9 V，已连接）→ S3（6 V，充电准备）→ S4（0 V，故障）。车载 R2 电阻（典型 1.3 kΩ/2.7 kΩ）与 R3 区分连接状态。
+  - PP（接近导引）：通过枪头电阻判断电缆额定电流（如 13 A/20 A/32 A/63 A），车载采集精度需 ±3% 以内。
+  - 电子锁：充电前锁定确认，直流充电必须检测锁止反馈，解锁后才允许拔枪。
 
+  ## 3. 直流充电协议握手（GB/T 27930）
 
-  ## Approach
+  状态机阶段：物理连接 → 握手（充电机识别报文）→ 参数配置（BMS 发送充电需求电压/电流、SOC、单体最高电压/温度）→ 充电准备（绝缘检测、预充、闭合接触器）→ 充电循环 → 充电结束 → 断开。
 
+  - 报文周期：BMS 充电需求每 50 ms 发送，充电机状态每 50 ms 应答；通信超时典型 5 s 判定故障并停止充电。
+  - 充电需求计算：I_req = min(I_max(SOC, T, SOH), I_cable, I_charger)，V_req 基于单体最高电压 × 串数并留余量（典型 20-50 mV/节）。
+  - 恒流-恒压转换：达到单体截止电压或总压上限后转 CV，电流按 0.1C-0.02C 截止；末端压差大时启动均衡充电。
+  - 绝缘检测：充电机在充电准备阶段注入信号检测直流母线对地绝缘电阻（阈值典型 100 Ω/V），不合格禁止充电。
 
-  1. Analyze requirements against automotive standards
+  ## 4. ISO 15118 与互操作
 
-  2. Design solution following AUTOSAR patterns
+  - ISO 15118-2 基于 PLC（HomePlug Green PHY）承载 V2GSE/SECC 报文，支持 Plug & Charge（证书鉴权）与充电计划。
+  - ISO 15118-20 扩展双向功率（V2G/V2H）、多时段充电计划与数字证书管理；TLS 加密与鉴权机制防止报文篡改。
+  - 互操作测试覆盖：不同品牌桩/车握手、异常报文顺序、充电中断恢复、计费鉴权失败等场景。
 
-  3. Implement with safety and security considerations
+  ## 5. 充电曲线与热约束
 
-  4. Validate per ISO 26262 requirements
+  | SOC 区间 | 典型充电策略 | 约束 |
+  |---|---|---|
+  | 10-30% | 大电流预热/预充（0.5-2C，视电芯能力） | 低温 < 0 ℃ 需加热到 5-10 ℃ |
+  | 30-60% | 恒流快充（最高 2-4C 取决于电芯） | 电芯温度 < 45-50 ℃ |
+  | 60-80% | 电流线性下降 | 温升速率 < 1-2 ℃/min |
+  | 80-100% | 恒压/小电流 | 压差与均衡收敛 |
 
+  - 温度降额：电芯 < 0 ℃ 禁止大电流充电；> 45 ℃ 按斜率降额，> 50 ℃ 停止充电。
+  - SOH 降额：老化电芯内阻增大，需按 SOH_res 降低峰值电流，避免局部过热。
+  - 热管理联动：BMS 向整车热管理请求电池冷却（冷板流量/热泵制冷），充电前预 conditioning。
 
-  ## Deliverables
+  ## 6. 失效模式与诊断
 
+  - CP 占空比异常/电压异常 → 停止充电并上报；PP 电阻超差 → 限制充电电流。
+  - 充电枪电子锁故障 → 禁止直流充电（拔枪拉弧风险）。
+  - 绝缘阻抗下降/接地故障 → 立即停机，断开接触器；充电接触器粘连 → 禁止再次充电。
+  - BMS-充电机通信超时 → 充电机在 5-10 s 内关闭输出；整车记录 DTC。
+  - 过压/过流/过温 → BMS 主动降低充电需求或中止；急停按钮 → 硬件回路切断输出。
 
-  - Technical specification
+  ## 7. 验证方法
 
-  - Implementation (C/C++/Model)
+  - 协议一致性：GB/T 27930 报文时序与字段仿真测试（CANoe 充电机仿真）；ISO 15118 PLC 一致性测试。
+  - HIL：注入 CP/PP 异常、绝缘故障、充电枪未锁、通信中断，验证状态机安全状态。
+  - 实车互操作：与多品牌充电桩进行 7 kW/60 kW/120 kW+ 兼容性测试，记录握手成功率与中断恢复。
+  - 热验证：环境舱 -20~45 ℃ 全温域充电曲线验证，监测电芯温差与温升速率。
 
-  - Test cases and results
+  ## 8. 典型参数区间（供设计参考）
 
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | CP PWM 频率 | 1 kHz | 占空比对应最大电流 |
+  | CP 电压状态 | 12/9/6/0 V | 未连接/连接/就绪/故障 |
+  | 交流充电功率 | 7-22 kW | 单相/三相 |
+  | 直流充电功率 | 50-350 kW | 电压平台 400/800 V |
+  | 充电需求报文周期 | 50 ms | GB/T 27930 |
+  | 通信超时 | 5-10 s | 触发停机 |
+  | 绝缘电阻阈值 | 100 Ω/V | 充电准备阶段检测 |
+  | OBC 效率 | > 94% | 额定工况 |
+  ## 9. 实现与集成要点
+  - 状态机设计：充电状态按"未连接→连接→准备→充电→结束→故障"迁移，每个状态设置超时与看门狗，禁止跨状态跳转。
+  - CP 采样：PWM 占空比测量采用输入捕获（分辨率典型 ±1%），需滤波抖动并判断占空比与额定电流一致性。
+  - 充电需求限幅：BMS 请求电压/电流在发送前做三级限幅（单体电压、包压、热功率），防止报文错误导致过充。
+  - 预充与绝缘：充电准备阶段先完成绝缘检测再闭合充电接触器，母线预充至 95% 以上才允许充电机输出。
+  - 握手异常恢复：通信超时后按 5-10 s 分级停机；故障清除后需重新完整握手，不允许断点续传带入旧状态。
+  - OBC 效率：PFC 级功率因数 > 0.98，LLC/CLLC 级效率 > 96%，整机 > 94%；轻载采用突发模式提高效率。
+  - V2G 扩展：ISO 15118-20 双向功率需增加电网调度接口、功率因数和孤岛保护，并做证书链管理。
+  - 互操作清单：记录各品牌桩的 CP/PP 电阻、报文周期、超时行为差异，形成兼容性矩阵并纳入回归测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 充电协议须严格遵循 GB/T 27930 与 ISO 15118 状态机与报文时序
+- 充电前必须完成绝缘检测、电子锁确认与接地判定，任一项失败禁止输出
+- 充电电流受 SOC/温度/SOH/电缆额定值多重约束，取最小值
+- 高压上电预充时序与接触器反馈须闭环校验
+- 网络安全：ISO 15118 证书与报文鉴权不可降级绕过
+- 全温域充电不得超出电芯温度与压差限值
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/CANalyzer（GB/T 27930 仿真与一致性测试）
+- dSPACE/NI HIL（充电状态机与故障注入）
+- ISO 15118 一致性测试工具（PLC 通信）
+- MATLAB/Simulink（充电曲线与热模型仿真）
+- 可编程直流电源与电子负载（充电机特性验证）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - charging-systems
-- iso-26262
-- autosar
+- gbt-27930
+- iso-15118
+- obc
+- high-voltage
+- functional-safety

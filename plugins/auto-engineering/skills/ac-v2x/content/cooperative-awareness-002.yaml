@@ -1,68 +1,82 @@
 name: cooperative-awareness-002
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: cooperative-awareness
-description: Expert skill in cooperative awareness focusing on v2x domain applications.
+description: 协同意识（Cooperative Awareness）技术。覆盖周期性状态广播（CAM/BSM）、车辆意图/轨迹共享、协同风险评估与情景意识建立，为协同决策提供一致的交通态势理解。
 use_cases:
-- V2X system development
-- Cooperative Awareness optimization
-- Production ECU implementation
+- 协同意识消息（CAM/BSM）生成与状态广播策略
+- 车辆意图/预测轨迹（如 Maneuver Intent）共享
+- 协同风险评估（相对运动/冲突预测）
+- 本地动态地图（LDM）构建与维护
+- 情景意识一致性与消息可靠性（丢包/延迟）管理
+- 协同意识 HIL 与外场一致性验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ETSI TS 102 637-2 / EN 302 637-2（CAM 协同意识消息）
+- SAE J2735（BSM）与 J2945/1（最小性能）
+- 3GPP TS 23.285（V2X 架构）
+- ISO/SAE 21434:2021（通信安全）
+- ISO 21448 SOTIF（情景意识不足）
+- UNECE R155（CSMS）
+instructions: |
+  ## 1. 概念与架构
 
-  ## Core Competencies
+  协同意识指车辆通过周期性广播自身状态与意图，使周边交通参与者建立一致情景意识。
 
+  | 消息 | 内容 | 频率 |
+  |---|---|---|
+  | CAM（ETSI） | 位置/速度/航向/加速度/尺寸/状态 | 1-10 Hz（自适应） |
+  | BSM（SAE） | 类似，含制动/转向状态 | 10 Hz |
+  | Intent | 变道/转弯/轨迹预测 | 事件/周期 |
 
-  Expert in cooperative awareness for automotive v2x systems.
+  ## 2. 动态地图（LDM）
 
+  - LDM 存储本车感知 + V2X 接收的交通对象，带时间戳与位置（本地坐标系），支持快速查询（如"前方 100 m 内车辆"）。
+  - 对象生命周期管理：创建/更新/删除（超时未更新即移除），避免陈旧信息。
+  - 每个对象附带来源与置信度，支持融合与冲突消解。
 
-  ## Approach
+  ## 3. 广播策略
 
+  - CAM 触发条件：位置变化 > 4-5 m、航向变化 > 4°、速度变化 > 0.5-1 m/s，或周期到（1-10 Hz 自适应），符合 ETSI 触发规则。
+  - 拥塞自适应：信道繁忙时降低频率/调整内容（CBR/DCC），保证安全消息优先。
+  - 意图共享：变道/转弯前广播意图（如转向灯/规划轨迹），提前让周边车辆知晓。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 协同风险评估
 
-  2. Design solution following AUTOSAR patterns
+  - 基于邻车状态与预测轨迹计算冲突风险（TTC/距离/相对速度），识别潜在碰撞。
+  - 情景意识一致性：多车对同一态势理解应一致；差异（如定位漂移）需通过融合与置信度处理。
+  - 应用：协同预警、协同换道、路口协同（见 maneuver-coordination）。
 
-  3. Implement with safety and security considerations
+  ## 5. 安全、可靠性与验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 消息签名鉴权（ISO/SAE 21434, R155）防伪造状态导致错误风险评估。
+  - 丢包/延迟：连续丢包标记对象不可信，风险评估降级避免误报。
+  - SOTIF：覆盖感知/通信功能不足场景。
+  - 验证：HIL 注入多车状态验证 LDM 与风险评估；外场验证情景意识一致性与告警准确性；ETSI/SAE 一致性测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- CAM/BSM 生成须符合 ETSI/SAE 触发规则与频率要求
+- LDM 须管理对象生命周期、来源与置信度
+- 消息须鉴权防伪造（ISO/SAE 21434, R155）
+- 丢包/延迟时须降级风险评估避免误报
+- 须验证多车情景意识一致性（HIL + 外场）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（CAM/BSM 消息仿真）
+- dSPACE/NI HIL（协同意识与风险评估验证）
+- MATLAB/Simulink（LDM 与融合算法）
+- NS-3/VEINS（网络仿真）
+- 多车外场测试平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - cooperative-awareness
-- iso-26262
-- autosar
+- cam
+- bsm
+- ldm
+- intent-sharing
+- risk-assessment

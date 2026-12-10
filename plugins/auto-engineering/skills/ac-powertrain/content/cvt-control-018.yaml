@@ -1,68 +1,127 @@
 name: cvt-control-018
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: cvt-control
-description: Expert skill in cvt control focusing on powertrain domain applications.
+description: 无级变速器（CVT）控制算法与动力总成协同。覆盖钢带/链条夹紧力控制、速比变化率管理、液压压力闭环、变矩器锁止、发动机-变速器扭矩协同、打滑保护与失效降级策略。
 use_cases:
-- POWERTRAIN system development
-- Cvt Control optimization
-- Production ECU implementation
+- 基于目标速比与夹紧力的 CVT 液压系统压力控制回路设计
+- 速比变化率限制与发动机转速闭环控制（避免"橡皮筋"感）
+- 钢带打滑检测（主动轮/从动轮转速差）与夹紧力自适应补偿
+- 起步工况（变矩器/湿式离合器）与 CVT 速比协同标定
+- 发动机扭矩干预与 CVT 目标速比的前馈协调（减扭/升扭窗口）
+- 坡道、拖曳、高海拔等极端工况的夹紧力安全裕度管理
+- CVT 油温模型、油路泄漏补偿与低温液压响应改善
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（挡位非预期变化/动力中断安全目标 ASIL-C/D）
+- ISO 21448:2022（SOTIF，速比非预期变化导致驱动异常）
+- ISO 14229-1:2020（UDS 诊断，TCU 故障码与数据流）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- GB/T 13552:2016（汽车无级变速器技术条件）
+- SAE J1939-21（商用车 CAN 通信与扭矩报文）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  CVT 控制核心是 TCU + 液压控制单元（阀体/电磁阀/泵）+ 速比反馈（主/从动轮转速传感器）：
 
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 主动轮/从动轮 | 可变锥盘，改变钢带工作半径 | 速比范围 0.4-2.5（宽比 7-8） |
+  | 夹紧力控制阀 | 调节从动轮油压，决定夹紧力 | 压力 0.5-6 MPa |
+  | 速比控制阀 | 调节主动轮油压，改变速比 | 响应 50-200 ms |
+  | 转速传感器 | 主/从动轮转速，算速比与滑差 | 分辨率 1-2 脉冲/齿 |
+  | 油温传感器 | 油温与黏度补偿 | -40~150 ℃ |
 
-  Expert in cvt control for automotive powertrain systems.
+  速比 i = n_primary / n_secondary；i 小为高速挡（超速），i 大为低速挡。
 
+  ## 2. 夹紧力控制（核心安全功能）
 
-  ## Approach
+  - 需求夹紧力 F_clamp = K · T_in / (2 · μ · R · cos α)，其中 T_in 为输入扭矩，μ 为钢带-锥盘摩擦系数（典型 0.08-0.12），R 为工作半径，α 为锥角（典型 11-12°），K 为安全系数（典型 1.2-1.8）。
+  - 主动轮与从动轮分别控制：从动轮保证夹紧力（防打滑），主动轮用于速比调节；两轮压力协调避免钢带横向偏移。
+  - 打滑检测：比较理论速比与实际速比偏差，偏差 > 3-5% 且持续 > 100 ms 判定打滑 → 快速提升夹紧力（典型 20-40% 阶跃）+ 发动机降扭请求。
+  - 自适应：根据打滑事件与油温在线修正 μ 估计值，长期学习补偿磨损与油品差异。
 
+  ## 3. 速比控制策略
 
-  1. Analyze requirements against automotive standards
+  - 目标速比由发动机最优工作线（OOL）或燃油经济性 MAP 查表得到，兼顾驾驶性（转速/clunk 感）约束。
+  - 速比变化率限制：通常 ±1-5 /s（视工况），急加速时允许更大变化率但需与发动机扭矩响应匹配。
+  - 双环控制：外环转速目标（目标发动机转速 n_eng_target）→ 速比目标；内环速比 PID + 前馈（速比变化率前馈）。
+  - 油门变化率触发"预降挡"：驾驶员深踩油门时快速降低速比拉高转速（典型 200-400 ms 内完成主要速比变化）。
+  - 手动模式：模拟 6-8 个虚拟挡位速比，保持换挡感。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 动力总成协同
 
-  3. Implement with safety and security considerations
+  - 升速比（发动机转速下降）时请求发动机短时降扭（典型 10-30%，持续 100-300 ms），防止转速冲击；降速比时可请求小幅升扭改善响应。
+  - 与发动机 ECU 通过 CAN 交互扭矩请求（E2E Profile 4 保护），状态机同步（扭矩Phase/惯量Phase 对应）。
+  - 变矩器锁止：中高速稳态锁止以降低油耗（典型锁止车速 > 40-60 km/h），锁止离合器滑差控制避免抖动（目标滑差 20-50 rpm）。
+  - 巡航/下坡：利用速比提升实现发动机制动，避免频繁换挡。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与降级
 
+  | 故障 | 检测 | 安全状态 |
+  |---|---|---|
+  | 钢带打滑 | 速比偏差 > 3-5% | 提高夹紧力 + 降扭，持续则跛行 |
+  | 压力传感器故障 | plausibility 与模型值比较 | 切换到模型压力 + 限扭 |
+  | 转速传感器失效 | 信号丢失/超范围 | 固定速比跛行回家 |
+  | 油温过高 | > 120-140 ℃ | 限扭/冷却加强 |
+  | 通信丢失 | E2E 超时 | 进入安全扭矩路径 |
 
-  ## Deliverables
+  - ISO 26262：非预期加速/动力丢失为安全目标，ASIL-C/D，FTTI 典型 100-300 ms。
+  - FiM 按故障等级屏蔽锁止/手动模式，保留基础驾驶能力。
 
+  ## 6. 验证与标定
 
-  - Technical specification
+  - 台架：夹紧力-打滑边界试验（不同油温/扭矩/速比），标定 μ 与 K 表。
+  - HIL：注入传感器故障、压力滞后、打滑，验证降级与 FTTI。
+  - 整车：0-100 km/h 加速、60-120 km/h 超车、坡道爬坡、拖挂、高低温环境标定。
+  - 主观评价：起步响应、速比变化平顺性、发动机转速"拉高感"与噪声。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 速比范围 | 0.4-2.5 | 宽比型可达 7-8 |
+  | 夹紧油压 | 0.5-6 MPa | 从动轮侧 |
+  | 速比变化率 | ±1-5 /s | 急加速放宽 |
+  | 打滑判定阈值 | 速比偏差 3-5% | 持续 > 100 ms |
+  | 夹紧力安全系数 | 1.2-1.8 | 按扭矩与油温标定 |
+  | 锥盘锥角 | 11-12° | 半角 |
+  | 控制周期 | 10-20 ms | TCU 速比环 |
+  | FTTI | 100-300 ms | 非预期动力变化 |
+  ## 8. 实现与集成要点
+  - 控制任务划分：速比环 10-20 ms、压力环 5-10 ms、打滑监控 5 ms，压力指令经 CAN/FlexRay 到阀体驱动。
+  - 压力传感器标定：零漂与温漂在全温域补偿，压力反馈与模型比较做 plausibility，偏差 > 10-15% 触发降级。
+  - 速比测量：主/从动轮转速信号经leave齿滤波与插值，速比计算分辨率影响打滑判定阈值，需避免误判。
+  - 打滑保护时序：检测到打滑后 20-50 ms 内提升夹紧力，同时通过 CAN 请求发动机降扭，避免钢带烧伤。
+  - 自适应学习：μ 估计按扭矩/速比/油温分单元存储，学习步长受限并有上下限，防止单点异常污染全表。
+  - 低温补偿：油温 < 0 ℃ 时压力响应滞后，采用前馈提前量（典型 50-200 ms）并限制速比变化率。
+  - 与发动机联调：降扭请求与实际扭矩偏差需在 CAN 上闭环确认，偏差超差时禁止大速比变化率。
+  - 台架验收：夹紧力-滑差边界、速比阶跃响应（超调 < 5%）、压力跟踪误差（< 5-10%）、打滑保护 FTTI。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 夹紧力必须覆盖全扭矩/油温/磨损工况，打滑检测与保护优先于经济性
+- 速比变化率须与发动机扭矩响应匹配，避免冲击与转速超调
+- 安全关键信号（扭矩请求/转速）需 E2E 保护，故障进入限扭跛行
+- 低温液压响应慢需专门补偿，避免冷车起步打滑
+- 控制周期硬实时 10-20 ms，压力环与速比环同步
+- 诊断须覆盖压力/转速/油温/通信四类故障
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（速比/夹紧力控制模型与代码生成）
+- Vector CANoe/CANalyzer（发动机-TCU 协同仿真）
+- dSPACE/NI HIL（故障注入与时序验证）
+- AMESim（液压回路建模与压力动态仿真）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - cvt-control
+- ratio-control
+- clamping-force
 - iso-26262
-- autosar
+- hydraulic-control
+- torque-coordination

@@ -1,68 +1,85 @@
 name: air-quality-008
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: air-quality
-description: Expert skill in air quality focusing on hvac domain applications.
+description: 车内空气质量（AQ）管理。覆盖 PM2.5 过滤、AQS 空气质量传感器（气体/VOC/CO2）、内外循环自动控制、负离子/等离子净化、车内气味与甲醛控制，以及 CAI 中国/欧标车内空气法规。
 use_cases:
-- HVAC system development
-- Air Quality optimization
-- Production ECU implementation
+- AQS 空气质量传感器（VOC/CO2/PM2.5/NOx）信号与标定
+- PM2.5 高效滤芯（HEPA/活性炭）选型与压降管理
+- 内外循环自动切换（污染时关外循环）策略
+- 负离子/等离子/光触媒净化模块控制
+- 车内 VOC/甲醛释放控制与材料法规合规
+- 空气质量诊断、传感器失效降级与整车测试
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB/T 27630（乘用车内空气质量评价指南）
+- ISO 12219（车内空气挥发性有机物测定）
+- VW 50181 / 各 OEM 车内空气标准
+- ISO 16750（电气环境）
+- ISO 14229 UDS（诊断服务）
+- ISO/SAE 21434:2021（传感器通信安全，适用时）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  空气质量系统由 AQS 传感器、PM2.5/活性炭滤芯、循环风门、净化模块（负离子/等离子）与控制器组成。
 
+  | 要素 | 典型参数 | 说明 |
+  |---|---|---|
+  | PM2.5 传感器 | 0-500 µg/m³ | 激光散射原理 |
+  | CO2 传感器 | 400-5000 ppm | NDIR，> 1000 ppm 提示通风 |
+  | VOC 传感器 | 半导体/MOX | 检测异味/有害气体 |
+  | PM2.5 滤芯 | HEPA H11-H13 | 过滤效率 > 95-99% |
+  | 负离子 | 10⁶-10⁷ 个/cm³ | 净化/除味 |
 
-  Expert in air quality for automotive hvac systems.
+  ## 2. 工作原理
 
+  - 污染检测：AQS 传感器检测车外 PM2.5/CO/VOC/NOx，超标时自动切换内循环并加大内净化；车内 CO2 升高（> 1000-1500 ppm）时引入外新风（权衡）。
+  - 过滤：外气经 PM2.5 + 活性炭滤芯过滤（过滤效率随滤芯寿命下降），活性炭吸附异味与 VOC。
+  - 净化：负离子/等离子模块释放离子，使颗粒物带电沉降、分解异味分子（臭氧副产物需控制 < 0.1 ppm）。
+  - 滤芯寿命：基于累积风量/时间估算，到寿命提示更换（DTC/HMI）。
 
-  ## Approach
+  ## 3. 控制策略
 
+  - 自动 AQ 模式：传感器 + 地图/隧道信息（预判）提前切换循环，避免污染进气。
+  - 快速净化：车内污染时内循环 + 最大风量 + 净化模块，快速降低 PM2.5/异味。
+  - 与新风口协同：平衡空气质量与 CO2/除雾需求（CO2 高或玻璃起雾时引入新风）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 传感器故障（开路/通信错误）报 DTC，AQ 自动功能降级到手动循环控制。
+  - 净化模块臭氧/负离子安全（不得超过健康限值），故障保护关断。
+  - 滤芯堵塞导致风量下降/压降增大，检测并提示更换。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 传感器标定（标准气体/颗粒物发生器）与一致性。
+  - 整车 AQ 测试：车外雾霾/隧道/车内 VOC（GB/T 27630、ISO 12219），测量 PM2.5/甲醛下降效率。
+  - 滤芯效率与寿命试验，净化模块臭氧/负离子测量。
+  - 诊断测试（传感器故障降级）与 EMC（ISO 16750）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 空气质量传感器故障须报 DTC 并降级到手动循环
+- PM2.5 滤芯效率须 > 95-99% 并提示寿命到期
+- 净化模块臭氧/负离子须低于健康限值
+- 内外循环控制须平衡污染防护与 CO2/除雾需求
+- 须符合 GB/T 27630/ISO 12219 车内空气法规
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 颗粒物发生器与标准气体（传感器标定）
+- 环境舱（整车 AQ 与 VOC 测试）
+- PM2.5/CO2/VOC 检测仪
+- Vector CANoe（AQS 通信与诊断）
+- 臭氧/负离子浓度测试仪
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
 - air-quality
-- iso-26262
-- autosar
+- aqs
+- pm25
+- hepa
+- vru
+- vibration

@@ -1,68 +1,133 @@
 name: hybrid-systems-002
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: hybrid-systems
-description: Expert skill in hybrid systems focusing on powertrain domain applications.
+description: 混合动力系统架构与协同控制。覆盖 P0-P4 电机布置、功率分流与串并联模式、发动机启停与转速同步、离合器/耦合机构控制、高压能量流管理与混动系统功能安全。
 use_cases:
-- POWERTRAIN system development
-- Hybrid Systems optimization
-- Production ECU implementation
+- P0/P1/P2/P2.5/P3/P4 混动构型选型与功率/扭矩匹配
+- 功率分流式（丰田 THS 类）行星齿轮机构扭矩分配控制
+- P2 并联混动离合器接合/断开与转速同步控制
+- 发动机自动启停（Start-Stop）平顺性与再启动响应时间优化
+- 串联模式下发动机-发电机-电机的能量流控制
+- 混动系统高压安全（HVIL/绝缘/接触器）与故障诊断
+- 混动整车油耗/排放与驾驶性综合标定
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（模式切换/扭矩耦合安全目标 ASIL-C/D）
+- ISO 21448:2022（SOTIF，非预期扭矩耦合/模式切换）
+- GB/T 19753:2013（混合动力电动汽车能量消耗量试验）
+- GB 18352.6:2016（国六排放与 OBD）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 混动构型
 
-  ## Core Competencies
+  | 构型 | 电机位置 | 典型功率 | 特点 |
+  |---|---|---|---|
+  | P0 | 发动机前端皮带（BSG） | 10-20 kW | 低成本，启停/助力有限 |
+  | P1 | 曲轴端（ISG） | 15-40 kW | 集成度高 |
+  | P2 | 发动机与变速箱之间 | 30-80 kW | 纯电驱动能力，离合器耦合 |
+  | P2.5 | 变速箱内部 | 30-80 kW | 结构紧凑 |
+  | P3 | 变速箱输出端 | 50-150 kW | 驱动能力强 |
+  | P4 | 后轴独立电驱 | 80-200 kW | 四驱，布置灵活 |
 
+  ## 2. 工作模式
 
-  Expert in hybrid systems for automotive powertrain systems.
+  - 纯电（EV）：发动机停机，离合器断开，电机单独驱动；低速/低负荷使用。
+  - 串联：发动机带动发电机发电，电机驱动车轮；适合低速大扭矩工况。
+  - 并联：发动机与电机共同驱动；高速/大负荷工况，电机提供助力。
+  - 功率分流：行星齿轮机构实现发动机功率机械/电力分流，发动机工作点解耦于车速。
+  - 制动回收：电机发电回收能量，发动机停机或断油。
 
+  模式切换需协调扭矩与转速：切换过程发动机扭矩与电机扭矩之和保持轮端扭矩连续（扭矩补偿），离合器接合前完成转速同步（滑差 < 典型 50-100 rpm）。
 
-  ## Approach
+  ## 3. 关键控制
 
+  ### 3.1 发动机启停
+  - 停机条件：车速 < 典型 5-10 km/h、SOC 足够、空调负荷允许、催化剂温度达标。
+  - 再启动：BSG/ISG 拖动发动机至 300-600 rpm 后点火，启动时间典型 0.3-1 s；需补偿启动扭矩波动避免车身抖动。
+  - 频繁启停需考率电池与起动机寿命，设置最小运行/停机的驻留时间（典型 3-10 s）。
 
-  1. Analyze requirements against automotive standards
+  ### 3.2 扭矩耦合与安全
+  - 混动扭矩分配由 VCU 统一计算，发动机/电机/离合器执行；扭矩请求经 E2E Profile 4 保护。
+  - 扭矩监控：独立通道校验各动力源实际扭矩与请求一致性，异常时进入扭矩为 0 的安全状态（ASIL-C/D，FTTI 典型 100-300 ms）。
+  - 离合器控制：接合过程按"快接合-滑摩同步-完全接合"分段，滑摩功限制避免过热。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 高压与能量流
 
-  3. Implement with safety and security considerations
+  - 高压系统：动力电池 → 逆变器 → 电机；DCDC 将高压转为 12V；P2/P4 需高压线束与互锁。
+  - 能量流管理：发电功率 = 电机回收 + 发动机富余功率；充电功率受电池 SOP_chg 与温度约束。
+  - 高压安全：HVIL、绝缘监测（100 Ω/V）、接触器序列与预充（见 battery-management）。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与降级
 
+  | 故障 | 处理 |
+  |---|---|
+  | 电机故障 | 纯发动机模式（若构型允许）或跛行 |
+  | 离合器故障 | 断开离合器，限制为单动力源 |
+  | 发动机无法启动 | 纯电跛行（P2/P4） |
+  | 高压绝缘故障 | 断高压，禁用电驱 |
+  | SOC 过低 | 强制发动机充电，限制纯电 |
 
-  ## Deliverables
+  - 故障降级需保证制动与转向助力不受影响，必要时点亮故障灯并限制车速。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：电机/发动机/离合器联合台架验证模式切换扭矩连续性与同步时间。
+  - HIL：注入扭矩偏差、离合器故障、高压故障，验证安全状态与 FTTI。
+  - 整车：NEDC/WLTC 油耗与排放、启停平顺性、模式切换冲击、纯电续航。
+  - 主观评价：起步响应、启停抖动、模式切换顿挫。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | BSG 功率 | 10-20 kW | P0 构型 |
+  | P2/P4 电机功率 | 30-200 kW | 视构型 |
+  | 再启动时间 | 0.3-1 s | 拖动至 300-600 rpm |
+  | 转速同步滑差 | < 50-100 rpm | 离合器接合前 |
+  | 模式切换扭矩中断 | < 50-100 ms | 驾驶性目标 |
+  | SOC 工作窗口 | 20-80% | 电池寿命 |
+  | 绝缘电阻阈值 | 100 Ω/V | 高压安全 |
+  | 扭矩监控 FTTI | 100-300 ms | ASIL-C/D |
+  ## 8. 实现与集成要点
+  - 模式状态机：EV/串联/并联/功率分流/回收/跛行各状态设置进入/退出条件与最小驻留时间（典型 1-5 s），避免频繁跳变。
+  - 扭矩补偿：模式切换期间电机扭矩按发动机实际扭矩反馈实时补偿（典型 10-50 ms 更新），保证轮端扭矩连续。
+  - 离合器同步：接合前发动机转速控制到输入轴转速 ±50-100 rpm，滑摩阶段限制滑摩功并记录离合器温度。
+  - 启停协调：发动机再启动前确认高压系统就绪、驱动电机可输出补偿扭矩，启动过程扭矩波动由电机吸收。
+  - 高压互锁：服务断开/碰撞信号触发后 10 ms 内断主正主负，禁止电驱输出并点亮故障灯。
+  - 能量流监控：发电机功率、电机消耗、电池充放电功率三方一致性校验，偏差 > 典型 5-10% 触发降级。
+  - 标定数据：模式切换阈值、扭矩补偿曲线、启停条件、SOC 窗口按温度/海拔分组标定。
+  - 验收项：模式切换冲击度、启停抖动、纯电续航、油耗排放、高压安全与故障降级逐项验证。
+  - 标定数据交付：模式切换阈值、扭矩补偿曲线、启停条件、离合器接合点与 SOC 窗口需按温度/海拔分版本管理。
+  - 诊断数据交付：扭矩耦合偏差、模式切换失败、离合器过热、高压故障的 DTC 与降级矩阵需形成规范文档。
+  - 台架与整车数据：模式切换冲击度、启停抖动、油耗排放、纯电续航与高压安全验证结果需归档。
+  - 项目评审点：扭矩连续性、模式切换成功率、高压安全与故障降级四项需在量产放行前完成签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 模式切换须保证轮端扭矩连续，无动力中断与明显冲击
+- 扭矩耦合需独立监控，异常时进入安全扭矩路径
+- 高压系统须满足绝缘/HVIL/预充要求
+- 启停策略须兼顾排放（催化剂温度）与电池寿命
+- 混动信号（扭矩/模式/SOC）需 E2E 保护
+- 降级模式须保留制动与转向助力能力
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（混动系统建模与策略开发）
+- dSPACE/NI HIL（模式切换与故障注入）
+- Vector CANoe/CANalyzer（VCU-ECU-MCU 通信）
+- ETAS INCA（整车标定）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - hybrid-systems
+- p2-hybrid
+- power-split
+- torque-coupling
 - iso-26262
-- autosar
+- start-stop

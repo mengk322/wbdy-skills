@@ -1,68 +1,126 @@
 name: amt-004
-version: 1.0.0
+version: 2.0.0
 category: transmission
 domain: automotive
 subcategory: amt
-description: Expert skill in amt focusing on transmission domain applications.
+description: 自动机械变速器（AMT）系统与换挡控制。覆盖选换挡执行机构、离合器自动控制、换挡规律与同步器控制、起步蠕行与坡道辅助、换挡冲击抑制及 AMT 故障诊断。
 use_cases:
-- TRANSMISSION system development
-- Amt optimization
-- Production ECU implementation
+- AMT 选挡/换挡执行机构（电动/电液）控制与位置闭环
+- 自动离合器接合/分离控制与滑摩起同步调
+- 换挡过程发动机降扭与同步器转速同步控制
+- 起步蠕行、坡道起步（Hill Hold）与溜车抑制
+- 换挡冲击（jerk）抑制与突触/预同步策略标定
+- 商用车 AMT 与发动机 CAN 报文（SAE J1939）协同
+- 执行器/传感器/离合器故障诊断与跛行回家
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（挡位非预期变化/动力中断 ASIL-C）
+- SAE J1939-21（商用车扭矩/挡位通信报文）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- GB/T 19951:2019（电气/电子部件抗扰度）
+- ISO 21448:2022（SOTIF，非预期换挡与动力中断）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 选换挡执行器 | 电机/液压驱动拨叉 | 换挡行程 20-60 mm，时间 0.2-0.8 s |
+  | 离合器执行器 | 电动/液压驱动分离轴承 | 分离行程 10-30 mm |
+  | 挡位传感器 | 拨叉/选挡位置反馈 | 精度 ±0.5-1 mm |
+  | 转速传感器 | 输入轴/输出轴转速 | 同步判定 |
+  | TCU | 换挡规律/执行控制/诊断 | 控制周期 10-20 ms |
 
+  ## 2. 换挡过程控制
 
-  Expert in amt for automotive transmission systems.
+  AMT 换挡阶段： clutch open（分离）→ gear disengage（摘挡）→ synchronization（同步）→ gear engage（挂挡）→ clutch close（接合）。
 
+  - 同步器控制：通过发动机降扭/加速或同步器摩擦使齿轮转速差降至典型 < 100-300 rpm 后挂挡；同步时间典型 0.3-1 s。
+  - 发动机协同：换挡期间请求发动机降扭（典型 20-50%，持续 0.3-1 s），并在同步阶段控制发动机转速至目标（转速同步目标 = 挡位速比 × 输出轴转速）。
+  - 换挡中断：AMT 存在动力中断（典型 0.5-1.5 s），需通过快速换挡/预同步缩短。
+  - 冲击度控制：接合阶段离合器扭矩按斜坡上升（典型 500-2000 N·m/s），冲击度目标 < 5-10 m/s³。
 
-  ## Approach
+  ## 3. 起步与蠕行
 
+  - 离合器接合点（kiss point）自学习：通过转速变化识别离合器开始传递扭矩的位置，作为接合控制基准。
+  - 起步控制：离合器按"快接合至半联动 → 滑摩控制 → 完全接合"分段，滑摩功 W = ∫T_slip·ω_slip dt 限制（典型 < 10-30 kJ）。
+  - 蠕行：松刹车后离合器半联动，目标车速 5-10 km/h，扭矩按坡度前馈。
+  - 坡道辅助：通过制动保持或离合器扭矩补偿防止溜车（典型允许溜车 < 0.1-0.3 m）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 换挡规律
 
-  2. Design solution following AUTOSAR patterns
+  - 基本换挡图：按车速与油门开度（或扭矩请求）查表，兼顾动力性（发动机转速接近功率峰）与经济性（接近 BSFC 低点）。
+  - 特殊策略： kickdown（深踩油门连降 1-3 挡）、山路/拖挂模式、雪地/泥地模式（限制低挡与扭矩）。
+  - 换挡滞回：升挡与降挡线分离（典型 5-15 km/h），避免频繁换挡。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与安全
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 挡位传感器异常 | 位置反馈超范围/不变化 | 跛行回家（固定挡） |
+  | 执行器卡滞 | 位置跟踪超时 | 保持当前挡/限扭 |
+  | 离合器故障 | 转速与扭矩不匹配 | 限扭/断离合器 |
+  | 通信丢失 | E2E 超时 | 安全扭矩路径 |
+  | 转速传感器故障 | 信号丢失 | 降级换挡规律 |
 
+  - ISO 26262：非预期挡位变化/动力丢失 ASIL-C，FTTI 典型 100-300 ms。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：换挡时间、同步成功率、离合器接合特性、执行器寿命测试。
+  - HIL：执行器卡滞、传感器故障、通信中断注入，验证跛行与安全状态。
+  - 整车：起步平顺性、坡道、换挡冲击、高低温与高原（低气压导致同步困难）标定。
+  - 商用车：J1939 报文一致性与发动机协同测试。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 换挡时间 | 0.5-1.5 s（含中断） | AMT 特点 |
+  | 选换挡行程 | 20-60 mm | 拨叉 |
+  | 同步转速差阈值 | < 100-300 rpm | 挂挡条件 |
+  | 换挡降扭 | 20-50% | 持续 0.3-1 s |
+  | 接合扭矩斜率 | 500-2000 N·m/s | 冲击度约束 |
+  | 蠕行车速 | 5-10 km/h | 松刹车 |
+  | 滑摩功上限 | 10-30 kJ/次 | 离合器保护 |
+  | 控制周期 | 10-20 ms | TCU |
+  ## 8. 实现与集成要点
+  - 执行器控制：选挡/换挡电机采用位置闭环 PID + 电流限制，位置反馈分辨率典型 0.1-0.5 mm，卡滞判定基于位置跟踪超时。
+  - 换挡状态机：摘挡→同步→挂挡→接合，每步设置超时（典型 0.3-1.5 s）与失败回退，失败后尝试两次再进入跛行。
+  - 同步控制：通过发动机转速控制（降扭/升扭）或同步器摩擦使转速差降到阈值内，同步器滑摩功受限避免烧蚀。
+  - 发动机协同：换挡降扭请求经 CAN 发送并确认实际扭矩，降扭不足时暂停挂挡动作防止打齿。
+  - 离合器接合点学习：记录起步时转速开始上升的执行器位置，按温度与磨损更新，作为接合控制基准。
+  - 坡道辅助：通过制动保持或离合器扭矩补偿防止溜车，溜车超过阈值时立即重新接合离合器。
+  - 低温/高原：低气温下同步器与润滑油阻力大，同步时间延长；高原发动机功率下降需调整降扭量。
+  - 验收项：换挡成功率 > 99%、换挡时间、冲击度、坡道起步、执行器耐久与跛行行为。
+  - 标定数据交付：换挡 MAP、同步目标转速、降扭曲线、离合器接合点与坡道补偿参数需按车型分版本管理。
+  - 诊断数据交付：执行器卡滞、挡位不合理、同步失败、离合器过热的 DTC 与跛行挡位需形成矩阵。
+  - 台架与整车数据：换挡成功率、同步时间、冲击度、坡道起步与高低温/高原结果需归档并支持回归。
+  - 项目评审点：换挡成功率、动力中断时间、冲击度与跛行能力四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 换挡同步须在满足转速差阈值后才挂挡，避免打齿
+- 动力中断时间须控制在驾驶性可接受范围
+- 离合器滑摩功受限，防止过热与烧蚀
+- 关键信号（挡位/转速/扭矩请求）需 E2E 保护
+- 非预期挡位变化须在 FTTI 内进入跛行或安全扭矩状态
+- 低温/高原工况须专门标定同步与起步策略
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（AMT 换挡控制与执行器模型）
+- dSPACE/NI HIL（故障注入与跛行验证）
+- Vector CANoe/CANalyzer（J1939/CAN 通信测试）
+- ETAS INCA（换挡规律与冲击标定）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - transmission
 - amt
+- shift-control
+- clutch-control
+- j1939
 - iso-26262
-- autosar
+- driveability

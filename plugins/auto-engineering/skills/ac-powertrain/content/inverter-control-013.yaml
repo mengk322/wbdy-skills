@@ -1,68 +1,125 @@
 name: inverter-control-013
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: inverter-control
-description: Expert skill in inverter control focusing on powertrain domain applications.
+description: 车用牵引逆变器功率电子与控制。覆盖 IGBT/SiC 功率模块、SVPWM 调制与死区补偿、栅极驱动与 DESAT 保护、直流母线与电容管理、热设计、EMC 及逆变器功能安全。
 use_cases:
-- POWERTRAIN system development
-- Inverter Control optimization
-- Production ECU implementation
+- 400V/800V 平台逆变器功率器件（IGBT/SiC）选型与损耗评估
+- SVPWM 调制策略、死区补偿与母线电压前馈实现
+- 栅极驱动与退饱和（DESAT）/过流/欠压保护回路设计
+- 直流母线电容纹波电流与预充回路参数设计
+- 逆变器热管理（结温估算与降额）与冷却回路设计
+- EMC 滤波与开关频率/扩频策略优化（传导/辐射骚扰）
+- 逆变器故障（开路/短路/过温）诊断与安全关断验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩失控/功率级失效安全目标 ASIL-C/D）
+- CISPR 25:2016（车辆无线电骚扰特性测量与限值）
+- ISO 11452-2:2004（车载电子抗辐射电磁场骚扰试验）
+- ISO 7637-2:2011（传导瞬态骚扰抗扰度）
+- GB/T 18488.2:2015（电动汽车用驱动电机系统试验方法）
+- AUTOSAR Classic 4.4（E2E Profile 4、Dem/FiM）
+instructions: |
+  ## 1. 功率级架构
 
-  ## Core Competencies
+  | 部件 | 典型规格 | 说明 |
+  |---|---|---|
+  | 功率模块 | IGBT 650/1200 V，SiC MOSFET 650/1200 V | 800V 平台需 1200 V 器件 |
+  | 直流母线电容 | 100-1000 μF（薄膜/电解） | 纹波电流能力是关键 |
+  | 栅极驱动 | 隔离驱动，±15 V（IGBT）/-5~+15 V（SiC） | DESAT 保护 |
+  | 电流传感器 | 两相/三相霍尔或分流器 | 精度 ±1% |
+  | 温度传感器 | NTC 靠近功率模块 | 结温估算 |
 
+  三相桥式拓扑，每相上下桥臂互补导通，开关频率典型 8-20 kHz（SiC 可到 20-50 kHz）。
 
-  Expert in inverter control for automotive powertrain systems.
+  ## 2. PWM 调制
 
+  - SVPWM：以空间电压矢量合成，电压利用率比 SPWM 高约 15%；扇区判断 → 矢量作用时间计算 → PWM 波形生成。
+  - 七段式/五段式调制：七段式开关损耗较低、谐波较小；五段式可降低开关次数但谐波增加。
+  - 死区补偿：上下桥臂互锁死区典型 0.5-2 μs；死区导致输出电压畸变与电流谐波，需按电流极性补偿（电压前馈 ±deadtime·f_pwm·V_dc）。
+  - 母线电压前馈：母线电压波动（典型 ±10%）时按比例调整调制比，保证输出电压指令不变。
+  - 过调制：调制比 > 1 时进入过调制区，牺牲谐波换取电压输出能力（弱磁高速工况）。
 
-  ## Approach
+  ## 3. 保护机制
 
+  | 保护 | 检测 | 动作 |
+  |---|---|---|
+  | DESAT（退饱和） | IGBT 集电极电压 > 阈值（典型 7-9 V） | 软关断 + 故障上报 |
+  | 过流 | 相电流 > 阈值（典型 2-3 倍额定） | 关断 PWM |
+  | 短路 | 电流上升率异常 | 2-5 μs 内关断 |
+  | 欠压/过压 | 母线电压超范围 | 降额或关断 |
+  | 过温 | 结温 > 150-175 ℃ | 降额 → 关断 |
+  | 驱动电源故障 | 栅极电源电压异常 | 关断该相 |
 
-  1. Analyze requirements against automotive standards
+  - 安全关断路径独立于控制 MCU（硬件比较器 + 驱动使能），符合 ISO 26262 ASIL-C/D，FTTI 典型 10-50 μs（短路）/ 1-10 ms（其他）。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 损耗与热管理
 
-  3. Implement with safety and security considerations
+  - 导通损耗 P_cond = I²·R_ds(on)（SiC）或 V_ce(sat)·I（IGBT）；开关损耗 P_sw 随频率线性增加。
+  - 结温估算：基于损耗模型 + 热网络（Cauer/Foster 模型）在线估算，避免直接测量结温。
+  - 冷却：水冷基板，冷却液流量典型 5-20 L/min；结温上限 150-175 ℃，超限降额。
+  - SiC 优势：开关损耗低（可比 IGBT 降低 50-70%），允许更高开关频率与功率密度。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. EMC 与滤波
 
+  - 传导骚扰：开关频率及其倍频通过母线与线束传导，需共模/差模滤波（共模电感、Y 电容）。
+  - 辐射骚扰：长电缆共模电流辐射，需屏蔽与接地优化；CISPR 25 限值需预留 6-10 dB 裕度。
+  - 扩频调制：抖动开关频率（±5-10%）扩散频谱峰值，降低 EMC 滤波体积。
+  - du/dt 控制：SiC 高 du/dt（可达 10-50 kV/μs）加剧 EMC 与电机绝缘应力，需栅极电阻折中。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：双脉冲测试（开关损耗/短路耐受）、效率 MAP、温升与降额验证。
+  - HIL：故障注入（DESAT、过流、欠压、传感器故障）验证关断路径与 FTTI。
+  - EMC：CISPR 25 传导/辐射骚扰、ISO 11452 抗扰度、ISO 7637-2 瞬态抗扰。
+  - 环境：高低温、振动、湿热循环（GB/T 18488.2）。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 母线电压 | 400 V / 800 V 平台 | +10%/-20% 范围 |
+  | 开关频率 | 8-20 kHz（IGBT）/ 20-50 kHz（SiC） | 效率与 EMC 折中 |
+  | 死区时间 | 0.5-2 μs | 按器件与电压 |
+  | DESAT 阈值 | 7-9 V | IGBT |
+  | 直流母线电容 | 100-1000 μF | 纹波电流能力 |
+  | 结温上限 | 150-175 ℃ | IGBT/SiC |
+  | 电流传感器精度 | ±1% | 全温 |
+  | 短路关断时间 | 2-10 μs | 硬件保护 |
+  ## 8. 实现与集成要点
+  - PWM 更新：在 PWM 周期中断中完成电流采样、Park 变换与电压指令更新，SVPWM 计算与比较寄存器更新需在典型 20-50 μs 内完成。
+  - 母线电压采样：电压前馈使用滤波后的母线电压（典型滤波时间 0.1-1 ms），避免开关纹波引起的调制比抖动。
+  - DESAT 消隐：开通后设置典型 1-3 μs 消隐时间避开饱和压降瞬态，之后检测集电极电压判断退饱和。
+  - 软关断：检测到 DESAT/过流后以受控斜率降低栅极电压（典型 2-10 μs），避免过快关断产生电压尖峰损坏器件。
+  - 结温估算：基于损耗模型与 Foster 热网络实时计算，降额按结温分档（如 140/150/160 ℃）逐步限制输出功率。
+  - EMC 调试：传导骚扰超标时优先调整共模滤波与 Y 电容布置；辐射超标时检查功率回路面积与屏蔽接地。
+  - 预充配合：逆变器母线电容预充由 BMS/PDU 控制，预充未完成禁止使能 PWM；放电回路确保停机后母线电压在 5-60 s 内降到安全值。
+  - 验收项：双脉冲开关损耗、短路耐受、效率 MAP、温升降额、CISPR 25/ISO 11452/7637-2、故障关断 FTTI。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 功率级短路关断须在微秒级由硬件路径完成，独立于 MCU
+- 死区补偿与母线前馈须在全电压/温度范围保证输出精度
+- 结温估算需覆盖全工况，降额平滑避免突然动力中断
+- EMC 须满足 CISPR 25 与 ISO 11452/7637 要求并留裕度
+- 高压安全（绝缘/预充/HVIL）须与整车协同
+- 诊断须覆盖 DESAT/过流/过温/欠压/传感器故障
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink / PLECS（功率电子与损耗仿真）
+- 双脉冲测试台与高压差分探头
+- dSPACE/NI HIL（故障注入与关断验证）
+- EMC 测试系统（CISPR 25/ISO 11452）
+- Vector CANoe/CANalyzer（逆变器通信与诊断）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - inverter-control
-- iso-26262
-- autosar
+- svpwm
+- sic
+- functional-safety
+- emc
+- gate-driver

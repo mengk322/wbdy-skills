@@ -1,68 +1,124 @@
 name: vapor-management-006
-version: 1.0.0
+version: 2.0.0
 category: fuel-system
 domain: automotive
 subcategory: vapor-management
-description: Expert skill in vapor management focusing on fuel-system domain applications.
+description: 燃油蒸发排放控制（EVAP）系统。覆盖活性炭罐吸附/脱附、炭罐净化（purge）控制、通风阀与加油蒸汽回收（ORVR）、蒸发泄漏诊断（OBD）、昼夜排放与加油排放控制。
 use_cases:
-- FUEL-SYSTEM system development
-- Vapor Management optimization
-- Production ECU implementation
+- 活性炭罐容量与吸附/脱附特性设计（汽油蒸气吸附）
+- 净化阀（purge valve）占空比控制与空燃比影响补偿
+- 通风阀（vent valve）控制与加油蒸汽回收（ORVR）逻辑
+- OBD 蒸发系统泄漏诊断（压力衰减/真空衰减法）
+- 昼夜排放（diurnal）与热浸（hot soak）排放控制策略
+- 高海拔/低温/满油箱工况的炭罐净化与压力管理
+- 净化阀/通风阀/炭罐故障的 OBD 诊断与降级
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 18352.6:2016（国六蒸发排放与 OBD 要求）
+- GB 20997:2007（轻型车燃料蒸发排放限值）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 蒸发系统故障码 P0440-P0455）
+- EU 2018/858（欧盟型式认证蒸发排放要求）
+- CARB LEV III（美国加州蒸发排放与 OBD 要求）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 活性炭罐 | 吸附油箱蒸发汽油蒸气 | 容积 0.5-3 L，吸附能力 50-200 g |
+  | 净化阀（purge） | 控制炭罐脱附气流进入进气 | 占空比 0-100%，流量 1-20 kg/h |
+  | 通风阀（vent） | 控制炭罐与大气连通 | 常开/常闭电磁阀 |
+  | 加油蒸汽回收 ORVR | 加油时收集蒸气至炭罐 | 回收效率 > 95% |
+  | 压力/温度传感器 | 油箱压力监测与泄漏诊断 | 精度 ±0.1-0.5 kPa |
 
+  ## 2. 工作原理
 
-  Expert in vapor management for automotive fuel-system systems.
+  - 吸附：油箱因温度变化产生蒸气（昼夜呼吸）或加油产生蒸气，经通风阀进入炭罐被活性炭吸附。
+  - 脱附（净化）：发动机运行时，进气歧管真空通过净化阀将炭罐中吸附的汽油蒸气吸入气缸燃烧，恢复炭罐吸附能力。
+  - 净化时机：发动机暖机、闭环 λ 控制、中高负荷（进气真空足够）；怠速/冷起动通常禁止或限制净化，避免影响燃烧稳定性。
+  - 净化流量对空燃比有影响，ECU 需根据净化流量前馈修正喷油量（λ 闭环反馈协同）。
 
+  ## 3. 净化控制
 
-  ## Approach
+  - 净化阀占空比由炭罐负载估算、发动机工况（转速/负荷/真空度）、λ 反馈决定。
+  - 目标：在保证驾驶性（不失火/不抖动）前提下尽可能脱附，典型净化流量 1-20 kg/h。
+  - 炭罐负载模型：基于加油量、温度、行驶时间与净化量积分估算；负载高时增大净化占空比。
+  - 高海拔/低真空工况需降低净化量，避免进气量估算误差。
 
+  ## 4. ORVR 与加油控制
 
-  1. Analyze requirements against automotive standards
+  - ORVR：加油时油箱 vapor 通过专门通路进入炭罐而非排入大气，回收效率 > 95%（法规要求）。
+  - 加油过程中需关闭通风阀（或切换通路）并建立密封，加油枪油气回收协同。
+  - 满油箱保护：油箱压力过高时通过安全阀释放（蒸发排放限值约束）。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. OBD 泄漏诊断
 
-  3. Implement with safety and security considerations
+  | 方法 | 原理 | 检测能力 |
+  |---|---|---|
+  | 压力衰减法 | 关闭通风阀，加压/抽真空后监测压力保持 | 泄漏孔径 > 0.5-1 mm |
+  | 真空衰减法 | 利用进气真空抽负压，监测真空衰减 | 小泄漏检测 |
+  | 吸附泵法（evap pump） | 用小泵加压并测流量 | 更灵敏，可测微小泄漏 |
 
-  4. Validate per ISO 26262 requirements
+  - 诊断条件：发动机停机、油箱液位适中（典型 15-85%）、环境温度稳定、无加油事件。
+  - 故障等级：小泄漏（> 1-2 mm）、大泄漏（> 4 mm）、净化阀卡滞、通风阀卡滞、炭罐饱和等，对应不同 DTC（P0440-P0455）。
+  - 国六要求 EVAP 泄漏诊断并点亮 MIL。
 
+  ## 6. 失效与验证
 
-  ## Deliverables
+  - 净化阀卡滞常开 → 怠速不稳/失火；常闭 → 炭罐饱和、蒸发排放超标。
+  - 通风阀卡滞 → 加油困难/油箱压力异常；炭罐饱和 → 汽油味与排放超标。
+  - 验证：蒸发排放试验（昼夜 + 热浸，密闭室 SHED 法）、OBD 泄漏注入（不同孔径）验证检测率与误报率。
+  - HIL：阀卡滞/传感器故障注入，验证 DTC 与降级。
 
+  ## 7. 典型参数区间（供设计参考）
 
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 炭罐容积 | 0.5-3 L | 视油箱与法规 |
+  | 炭罐吸附能力 | 50-200 g 汽油 | 活性炭 |
+  | 净化流量 | 1-20 kg/h | 占空比控制 |
+  | ORVR 回收效率 | > 95% | 法规要求 |
+  | 泄漏检测孔径 | > 0.5-1 mm（小泄漏） | OBD |
+  | 油箱压力精度 | ±0.1-0.5 kPa | 诊断 |
+  | 净化禁止条件 | 冷起动/怠速/低真空 | 驾驶性 |
+  | 加油液位诊断窗口 | 15-85% | 泄漏诊断条件 |
+  ## 8. 实现与集成要点
+  - 炭罐负载模型：按加油量、环境温度、日照辐射与蒸发速率积分估算吸附量，脱附量按净化流量积分扣减。
+  - 净化控制：占空比由炭罐负载、进气真空与发动机工况决定，怠速/冷起动限制净化流量避免失火。
+  - 空燃比补偿：净化气流含汽油蒸气，ECU 按净化流量前馈减少喷油量，λ 闭环做慢修正。
+  - 加油控制：加油前关闭通风阀并打开 ORVR 通路，加油过程中监测油箱压力，防止超压与加油跳枪。
+  - 泄漏诊断调度：在停机后满足液位/温度/静置时间条件时启动，优先在夜间/低温时执行提高检出率。
+  - 诊断执行：关闭通风阀后加压或抽真空，监测压力衰减曲线，区分小泄漏/大泄漏/阀卡滞并写入 DTC。
+  - 阀故障诊断：净化阀/通风阀位置与电流反馈校验，卡滞时禁止相应功能并点亮 MIL（按法规要求）。
+  - 验收项：SHED 昼夜/热浸排放、ORVR 效率、OBD 泄漏检出率与误报率、净化对驾驶性的影响。
+  - 标定数据交付：炭罐负载模型、净化占空比 MAP、ORVR 加油控制参数与泄漏诊断调度条件需分版本管理。
+  - 诊断数据交付：小/大泄漏、净化阀/通风阀卡滞、炭罐饱和的 DTC 与 MIL 策略需形成矩阵。
+  - 台架与整车数据：SHED 昼夜/热浸排放、ORVR 效率、OBD 泄漏检出率与误报率结果需归档。
+  - 项目评审点：蒸发排放裕度、ORVR 效率、OBD 检出率与驾驶性影响四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 蒸发排放须满足国六/EU 蒸发排放限值与 OBD 要求
+- 净化控制不得影响燃烧稳定性与驾驶性（失火/抖动）
+- 净化流量需前馈修正喷油量并与 λ 闭环协同
+- ORVR 回收效率须满足法规要求，加油过程需密封
+- 泄漏诊断须覆盖规定孔径并控制误报率
+- 阀故障/炭罐饱和须有 DTC 与降级策略
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- SHED 蒸发排放测试系统（昼夜/热浸）
+- ETAS INCA / Vector CANape（净化占空比标定）
+- dSPACE/NI HIL（阀故障与泄漏诊断注入）
+- 泄漏检测标定设备（标准孔径注入）
+- Vector CANoe/CANalyzer（OBD 通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - fuel-system
 - vapor-management
-- iso-26262
-- autosar
+- evap
+- orvr
+- purge-control
+- obd
+- emissions

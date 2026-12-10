@@ -1,68 +1,85 @@
 name: interior-lighting-005
-version: 1.0.0
+version: 2.0.0
 category: lighting
 domain: automotive
 subcategory: interior-lighting
-description: Expert skill in interior lighting focusing on lighting domain applications.
+description: 车内照明系统。涵盖顶灯/阅读灯/门控灯/行李箱灯/化妆镜灯、触摸/感应开关、延时与渐亮渐灭控制、以及车内照明的电源管理与诊断。
 use_cases:
-- LIGHTING system development
-- Interior Lighting optimization
-- Production ECU implementation
+- 顶灯/阅读灯/门控灯/行李箱灯布置与控制逻辑
+- 门控灯（Door Courtesy）与迎宾/离车照明策略
+- 触摸/电容开关与感应控制（靠近/手势）
+- 渐亮渐灭（Fade）与延时熄灭控制
+- 车内照明电源管理（休眠/暗电流）与诊断
+- 车内照明人机工程（照度/眩光/夜间可读）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 16750（电气环境）
+- CISPR 25（无线电骚扰）
+- ISO 15005（车辆人机工程）
+- ISO 26262:2018（与安全提示隔离）
+- ISO 14229 UDS（诊断服务）
+- IEC 62471（LED 光生物安全）
+instructions: |
+  ## 1. 车内灯具与参数
 
-  ## Core Competencies
+  | 灯具 | 典型功率 | 控制 |
+  |---|---|---|
+  | 顶灯/阅读灯 | 2-10 W/个 | 触摸/按键 |
+  | 门控灯 | 3-5 W | 门状态触发 |
+  | 行李箱灯 | 3-5 W | 尾门状态 |
+  | 化妆镜灯 | 1-3 W | 翻盖开关 |
+  | 脚部灯 | 2-5 W | 迎宾场景 |
 
+  ## 2. 控制逻辑
 
-  Expert in interior lighting for automotive lighting systems.
+  - 门控灯：车门打开时点亮（照亮上下车），关门后延时熄灭（典型 10-30 s）；每个门独立。
+  - 阅读灯：乘客触摸/按键开关，前/后排独立；可设置开门时自动点亮。
+  - 迎宾/离车：解锁时车内灯渐亮，锁车时渐灭；配合氛围灯营造仪式感。
+  - 渐亮渐灭（Fade）：PWM 占空比渐变（0.5-2 s），避免突亮突暗。
+  - 行李箱/化妆镜灯：随尾门/镜盖开关自动点亮。
 
+  ## 3. 电源与诊断
 
-  ## Approach
+  - 车内照明由 BCM 高边驱动，纳入电源管理：休眠时关闭所有照明，暗电流 < 100-500 µA。
+  - 延时熄灭由定时器控制（可配置 0-60 s），避免忘关灯导致亏电。
+  - 灯具开路/短路诊断（电流采样），报 DTC。
+  - 与安全提示（如故障灯）隔离，车内照明不得干扰驾驶员（ISO 26262 隔离）。
 
+  ## 4. 人机工程
 
-  1. Analyze requirements against automotive standards
+  - 照度适中（阅读灯照度典型 5-20 lux 在阅读面），避免夜间眩目影响驾驶员。
+  - 光源色温舒适（暖白 2700-4000 K），显色性好（CRI > 80）。
+  - 控制位置符合人机工程（ISO 15005），易触及、反馈清晰。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 验证
 
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 功能测试：门控/阅读/迎宾/延时熄灭全场景（HIL + 整车）。
+  - 照度/眩光测试（人体工学评估）与光生物安全（IEC 62471）。
+  - 暗电流与电源管理测试（休眠电流测量）。
+  - EMC（CISPR 25）与诊断测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 车内照明须纳入电源管理，休眠暗电流 < 500 µA
+- 延时熄灭须可配置，避免忘关灯导致亏电
+- 车内照明须与安全提示隔离，不得干扰驾驶员
+- 照度/色温/显色性须符合人机工程（ISO 15005）
+- 灯具故障须诊断（开路/短路）并报 DTC
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 照度计与色彩分析仪（人机工程测试）
+- Vector CANoe（BCM 通信与诊断）
+- dSPACE/NI HIL（照明逻辑与电源管理验证）
+- EMC 测试系统（CISPR 25）
+- 电流探头（暗电流测量）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - lighting
 - interior-lighting
-- iso-26262
-- autosar
+- courtesy-light
+- reading-light
+- fade
+- bcm
+- ergonomics

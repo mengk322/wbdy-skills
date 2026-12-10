@@ -1,68 +1,87 @@
 name: tracking-005
-version: 1.0.0
+version: 2.0.0
 category: security-systems
 domain: automotive
 subcategory: tracking
-description: Expert skill in tracking focusing on security-systems domain applications.
+description: 车辆跟踪与远程监控技术。覆盖 GNSS/蜂窝定位上报、轨迹记录与存储、远程状态监控（速度/里程/油耗/电池）、电子围栏联动、以及车队/租赁/防盗场景的后端对接与安全隐私。
 use_cases:
-- SECURITY-SYSTEMS system development
-- Tracking optimization
-- Production ECU implementation
+- 车载定位（GNSS/蜂窝）与轨迹点上报策略（周期/触发）
+- 轨迹记录（本地存储）与断点续传
+- 车辆状态（速度/里程/油量/电量/故障）远程监控
+- 轨迹压缩与低功耗（休眠/唤醒）管理
+- 跟踪数据后端对接（MQTT/HTTPS）与安全鉴权
+- 位置隐私保护与用户授权（合规）
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO/SAE 21434:2021（跟踪数据通信安全）
+- UNECE R155（CSMS 网络安全法规）
+- ISO 27001（后端信息安全）
+- GDPR / 个人信息保护法（轨迹隐私合规）
+- 3GPP TS 23.501（蜂窝通信）
+- NMEA 0183（GNSS 接口）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  车辆跟踪由车载 TCU（GNSS + 蜂窝）、本地轨迹存储、上报策略引擎与后端平台（接收/存储/展示/告警）组成。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 定位精度 | 2-10 m（GNSS） | 融合蜂窝/惯导 |
+  | 上报周期 | 10 s-5 min | 场景/功耗权衡 |
+  | 本地存储 | 最近数天轨迹 | 断点续传 |
+  | 通信 | MQTT over TLS / HTTPS | 鉴权加密 |
+  | 休眠电流 | 低（唤醒上报） | 防亏电 |
 
-  Expert in tracking for automotive security-systems systems.
+  ## 2. 工作原理
 
+  - 定位与上报：TCU 采集 GNSS 位置 + 车辆状态（CAN 总线：速度/里程/油量/电量/DTC），按策略周期或事件触发上报到后端。
+  - 轨迹记录：本地环形缓冲存储最近轨迹，网络不可用时缓存，恢复后续传（保证轨迹连续）。
+  - 触发上报：除周期外，事件（超速/越界/碰撞/急加速）立即上报（告警场景）。
+  - 轨迹压缩：降低采样点/用道格拉斯-普克算法简化轨迹，减少流量与存储。
 
-  ## Approach
+  ## 3. 应用
 
+  - 车队管理：实时监控车辆位置/状态，调度优化，驾驶行为分析（急加速/急刹/超速）。
+  - 租赁/分期：位置监控、越界告警、远程锁定（合规授权）。
+  - 防盗：车辆被盗后实时追踪轨迹，协助找回（与 geofencing/alarm 联动）。
+  - 车主服务：远程查看车辆位置/状态，找车，行车记录。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与隐私
 
-  2. Design solution following AUTOSAR patterns
+  - 通信鉴权加密（TLS + 证书/ token，ISO/SAE 21434, R155），防伪造位置/数据窃取。
+  - 隐私保护：位置/轨迹属个人信息，须用户授权、最小化采集、加密存储、访问控制与留存期限（GDPR/个人信息保护法）。
+  - 远程控制（锁定/限速）须强鉴权与法规授权，防止滥用。
+  - 失效：无网缓存、定位失锁降置信度；防亏电（休眠策略）。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 功能测试：定位上报准确性/周期/触发/断点续传（模拟器 + 路测）。
+  - 后端对接测试（MQTT/HTTPS 协议、鉴权、数据完整性）。
+  - 安全渗透测试（伪造位置/中间人/未授权访问）。
+  - 隐私合规审查与功耗/暗电流测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 跟踪数据通信须 TLS 加密与鉴权（ISO/SAE 21434, R155）
+- 位置/轨迹须用户授权、最小化并符合隐私法规
+- 网络不可用须本地缓存并断点续传（轨迹连续）
+- 远程控制（锁定/限速）须强鉴权与法规授权
+- 须验证定位上报准确性与后端对接安全性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- GNSS 模拟器与路测设备
+- MQTT/HTTPS 后端测试平台
+- Vector CANoe（TCU 通信与车辆状态注入）
+- 网络安全渗透测试工具（伪造位置/中间人）
+- 功耗与暗电流测试设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - security-systems
 - tracking
-- iso-26262
-- autosar
+- gnss
+- telematics
+- fleet
+- privacy
+- backend

@@ -1,69 +1,84 @@
 name: drowsiness-detection-007
-version: 1.0.0
+version: 2.0.0
 category: driver-monitoring
 domain: automotive
 subcategory: drowsiness-detection
-description: Expert skill in drowsiness detection focusing on driver-monitoring domain
-  applications.
+description: 驾驶员疲劳/瞌睡检测技术。覆盖基于 PERCLOS（眼睑闭合度）、头部姿态（点头/偏离）、打哈欠、方向盘操作特征的多模态疲劳判定，以及分级唤醒告警与 DDAW 法规验证。
 use_cases:
-- DRIVER-MONITORING system development
-- Drowsiness Detection optimization
-- Production ECU implementation
+- PERCLOS（单位时间闭眼比例）计算与阈值判定
+- 眼睑/眼睛开度检测与头部姿态（点头/倾斜）分析
+- 打哈欠（嘴部）与面部表情识别
+- 方向盘握持/操作特征（脱手/微调减少）辅助判定
+- 多模态融合与疲劳等级（困倦/瞌睡）分级
+- 分级唤醒告警（声光/振动/冷风）与 DDAW/Euro NCAP 验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- EU 2023/2590（DDAW 驾驶员瞌睡警告法规）
+- Euro NCAP Driver Monitoring / Safe Exit (2024+)
+- UNECE R157（ALKS，驾驶员状态监测）
+- ISO 15005（人机工程，告警交互）
+- ISO 21448 SOTIF（检测功能不足）
+- ISO/SAE 21434:2021（摄像头数据隐私安全）
+instructions: |
+  ## 1. 检测指标
 
-  ## Core Competencies
+  | 指标 | 说明 | 典型阈值 |
+  |---|---|---|
+  | PERCLOS | 闭眼时间比例（P80，80% 闭合） | > 0.3-0.5 判瞌睡 |
+  | 眨眼频率 | 疲劳时变化 | 异常检测 |
+  | 头部姿态 | 点头（微睡）/侧倾 | 持续偏离 |
+  | 打哈欠 | 嘴部张开持续 | 疲劳征兆 |
+  | 方向盘操作 | 脱手/修正减少 | 辅助判据 |
 
+  ## 2. 工作原理
 
-  Expert in drowsiness detection for automotive driver-monitoring systems.
+  - 眼睑检测：摄像头（红外）定位眼睛，计算眼睑开度（睁眼/闭眼/眯眼）；PERCLOS = 单位时间（如 1-60 s 窗口）内闭眼帧比例，超阈值判瞌睡。
+  - 头部姿态：检测点头（低头幅度/频率）、头部侧倾与后仰，识别"打盹"姿态。
+  - 打哈欠：嘴部关键点检测张嘴持续时间，作为疲劳辅助特征（需与说话/唱歌区分）。
+  - 多模态融合：综合 PERCLOS + 头姿 + 打哈欠 + 方向盘操作 + 车道偏离（如有）提升判定准确性，降低单一指标误判。
+  - 疲劳等级：困倦（轻微，提示）→ 瞌睡（明显，强唤醒）→ 微睡眠（闭眼数秒，紧急干预）。
 
+  ## 3. 告警策略
 
-  ## Approach
+  - 分级唤醒：一级（困倦）视觉 + 轻柔提示音；二级（瞌睡）强声光 + 座椅/方向盘振动；三级（微睡眠/无响应）紧急制动/安全停车（L3 或联动 AEB）。
+  - 告警有效性：声音需足够唤醒（频率/音量），避免习惯化（渐变/多变）；符合 ISO 15005。
+  - 静音/抑制：允许驾驶员短暂确认（如按键）抑制，但持续疲劳再次告警。
 
+  ## 4. 安全与隐私
 
-  1. Analyze requirements against automotive standards
+  - SOTIF：眼镜/墨镜/口罩/光线/摄像头偏移导致检测不足，需场景库验证与降级（置信度低时不误判也不漏判关键状态）。
+  - 隐私（ISO/SAE 21434/GDPR）：图像本地处理，不上传原始数据，加密与授权。
+  - 功能安全（UNECE R157/ISO 26262）：L3 系统中 DMS 为接管能力监测的安全机制，失效须退出辅助驾驶。
 
-  2. Design solution following AUTOSAR patterns
+  ## 5. 验证
 
-  3. Implement with safety and security considerations
-
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 真人疲劳试验（睡眠剥夺/夜间驾驶）测量检测率/误报率/告警提前量（如脱离车道前 N 秒）。
+  - DDAW/Euro NCAP 法规测试（瞌睡检测与唤醒有效性）。
+  - SOTIF 场景库（眼镜/光线/遮挡/姿态极端）鲁棒性验证。
+  - 隐私合规与告警人机工程评估。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- PERCLOS（P80）阈值须合理（> 0.3-0.5 判瞌睡）并多模态融合降误判
+- 告警须分级唤醒（视觉/声光/振动）且有效（ISO 15005）
+- 墨镜/口罩/光线/摄像头偏移场景须鲁棒（SOTIF）
+- 摄像头数据须本地处理并保护隐私（ISO/SAE 21434/GDPR）
+- 须通过 DDAW/Euro NCAP 真人疲劳试验验证检测率与提前量
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- DMS 摄像头与眼睑/姿态算法平台
+- 真人疲劳试验设备（驾驶模拟器 + 眼动仪）
+- DDAW/Euro NCAP 测试规程
+- SOTIF 场景库与标注数据集
+- 隐私合规审查与告警人机工程评估工具
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - driver-monitoring
-- drowsiness-detection
-- iso-26262
-- autosar
+- drowsiness
+- perclOS
+- yawning
+- head-pose
+- ddaw
+- warning

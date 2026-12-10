@@ -1,68 +1,127 @@
 name: transmission-006
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: transmission
-description: Expert skill in transmission focusing on powertrain domain applications.
+description: 动力总成层面的变速器集成与控制。覆盖变速器与发动机/电机的扭矩协调、起步与换挡质量控制、TCU 软件架构、传动比与效率匹配、诊断降级及整车驾驶性标定。
 use_cases:
-- POWERTRAIN system development
-- Transmission optimization
-- Production ECU implementation
+- 变速器传动比/速比范围与发动机或电机外特性的匹配计算
+- 起步（变矩器/离合器/电机）扭矩协调与蠕行控制
+- 换挡过程扭矩相位/惯量相位控制与冲击抑制
+- 发动机降扭干预与 TCU-ECU 协同报文设计
+- 变速油温/油压模型与低温换挡质量改善
+- 混动构型下多动力源与变速器的耦合控制
+- 变速器故障诊断（挡位/压力/传感器）与跛行策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（非预期挡位/动力中断安全目标 ASIL-C/D）
+- ISO 21448:2022（SOTIF，非预期换挡/动力变化）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E Profile 4、Dem/FiM）
+- GB/T 19951:2019（道路车辆电气干扰抗扰度）
+- SAE J1939-21（商用车扭矩与挡位报文）
+instructions: |
+  ## 1. 变速器在动力总成中的角色
 
-  ## Core Competencies
+  变速器连接动力源与车轮，核心任务是传动比变换、扭矩放大与动力中断控制：
 
+  | 类型 | 挡位/速比 | 换挡执行 | 特点 |
+  |---|---|---|---|
+  | MT/AMT | 5-8 挡 | 同步器/离合器 | 效率高，AMT 换挡有中断 |
+  | DCT | 6-8 挡 | 双离合器预选 | 换挡快，平顺性好 |
+  | AT | 6-10 挡 | 变矩器+行星排 | 平顺，变矩器损失 |
+  | CVT | 无级 | 锥盘+钢带 | 经济性，夹紧力控制 |
+  | 单速减速器（EV） | 固定 8-12 | 无换挡 | 结构简单 |
 
-  Expert in transmission for automotive powertrain systems.
+  ## 2. 扭矩协调与驾驶性
 
+  - 整车需求扭矩由 VCU/踏板解析，TCU 分解为挡位与转速目标，ECU 提供扭矩；三者通过 CAN 交互（E2E 保护）。
+  - 换挡过程分扭矩相位（扭矩从发动机转移到离合器/制动器）与惯量相位（转速同步），总轮端扭矩应连续。
+  - 降扭请求：换挡期间请求发动机降扭（典型 10-40%，持续 100-400 ms），降低同步冲击。
+  - 扭矩斜率限制（典型 500-2000 N·m/s）与冲击度（jerk < 典型 5-10 m/s³）是驾驶性核心指标。
 
-  ## Approach
+  ## 3. 起步与蠕行
 
+  - 变矩器起步：控制泵轮/涡轮滑差，锁止时机典型 40-60 km/h；滑差过大导致油耗与发热。
+  - 离合器起步：离合器接合按"预接合→滑摩→锁止"分段，滑摩功 W = ∫T_slip·ω_slip dt 受限（典型 < 10-30 kJ/次）。
+  - 蠕行：松刹车后低速自动驱动（典型目标车速 5-10 km/h），扭矩按坡度与阻力前馈控制。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 效率与匹配
 
-  2. Design solution following AUTOSAR patterns
+  - 传动比匹配：最低挡满足最大爬坡（典型 20-30%），最高挡满足最高车速且发动机/电机在高效区。
+  - 换挡点优化：经济性与动力性 MAP（按车速/油门），需与发动机 BSFC MAP 联合仿真。
+  - 传动效率：MT/DCT 典型 92-97%，AT（锁止后）90-95%，CVT 85-92%。
+  - 变速油温影响效率与换挡质量：低温（< 0 ℃）油黏度大，换挡慢且冲击大，需预热或延迟换挡。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与安全
 
-  4. Validate per ISO 26262 requirements
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 挡位传感器故障 | 挡位信号不合理 | 默认挡/跛行 |
+  | 油压异常 | 压力反馈与模型偏差 | 限扭/锁挡 |
+  | 换挡执行器故障 | 位置反馈超时 | 保持当前挡 |
+  | 通信丢失 | E2E 超时 | 安全扭矩路径 |
+  | 油温过高 | > 120-140 ℃ | 限扭/冷却 |
 
+  - ISO 26262：非预期挡位变化/动力丢失为安全目标，ASIL-C/D，FTTI 典型 100-300 ms。
+  - FiM 根据故障等级屏蔽手动模式/运动模式，保留基础驾驶能力。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：换挡时间、冲击度、传动效率、油温与压力特性测试。
+  - HIL：传感器/执行器/通信故障注入，验证安全状态与 FTTI。
+  - 整车：起步、换挡平顺性、坡道、高低温、拖挂与驾驶性主观评价。
+  - 标定：换挡 MAP、降扭曲线、蠕行扭矩与离合器接合曲线。
 
-  - Technical specification
+  ## 7. 典型参数区间（供设计参考）
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 换挡时间（DCT/AT） | 100-300 ms | AMT 更长 |
+  | 换挡降扭 | 10-40% | 持续 100-400 ms |
+  | 冲击度目标 | < 5-10 m/s³ | 驾驶性 |
+  | 蠕行车速 | 5-10 km/h | 松刹车 |
+  | 滑摩功上限 | 10-30 kJ/次 | 离合器保护 |
+  | 传动效率 | 85-97% | 视类型 |
+  | 油温上限 | 120-140 ℃ | 超限限扭 |
+  | FTTI | 100-300 ms | ASIL-C/D |
+  ## 8. 实现与集成要点
+  - 接口定义：TCU 与 ECU/VCU 通过 CAN 交互扭矩请求、实际扭矩、转速、挡位与状态字，安全相关信号带 E2E 计数器与 CRC。
+  - 换挡状态机：准备→扭矩相位→惯量相位→完成→异常回退，每阶段设置超时与退出条件，异常时回到安全挡位。
+  - 冲击度计算：由输出轴转速微分得到纵向加速度变化率，用于在线评估换挡质量并自适应修正交接曲线。
+  - 降扭确认：TCU 请求降扭后监测 ECU 实际扭矩反馈，偏差超阈值时延长扭矩相位或中止换挡。
+  - 油温补偿：低温油液黏度大，换挡压力/时间需按油温 MAP 修正，冷车启动可采用延迟升挡策略。
+  - 混动扩展：P2/P3 构型下电机扭矩可填补换挡动力中断，需协调电机扭矩与离合器状态。
+  - 诊断与记录：换挡失败次数、打滑次数、油温超限频次写入非易失存储，支持售后诊断。
+  - 验收项：换挡时间、冲击度、传动效率、起步平顺性、坡道/拖挂/高原、FTTI 与跛行行为。
+  - 标定数据交付：换挡 MAP、降扭曲线、蠕行扭矩、离合器接合与油温补偿参数需按动力总成配置分版本管理。
+  - 诊断数据交付：挡位/压力/油温/通信故障的 DTC、降级挡位与限扭策略需形成完整矩阵。
+  - 台架与整车数据：换挡时间、冲击度、传动效率、坡道/拖挂/高原与驾驶性主观评价结果需归档。
+  - 项目评审点：扭矩连续性、换挡冲击、FTTI 与跛行行为四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 换挡与起步过程须保证轮端扭矩连续，冲击度满足驾驶性目标
+- 动力源-变速器扭矩请求需 E2E 保护，异常进入安全扭矩路径
+- 非预期挡位变化/动力丢失须在 FTTI 内进入安全状态
+- 离合器滑摩功受限，避免过热与磨损
+- 低温油液特性需专门标定，避免冷车换挡冲击
+- 诊断须覆盖挡位/压力/油温/通信四类故障
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（动力总成纵向模型与换挡控制建模）
+- dSPACE/NI HIL（故障注入与时序验证）
+- Vector CANoe/CANalyzer（TCU-ECU-VCU 通信仿真）
+- ETAS INCA（换挡 MAP 与驾驶性标定）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - transmission
+- torque-coordination
+- shift-quality
+- tcu
 - iso-26262
-- autosar
+- driveability

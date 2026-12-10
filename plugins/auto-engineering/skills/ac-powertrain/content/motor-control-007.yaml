@@ -1,68 +1,130 @@
 name: motor-control-007
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: motor-control
-description: Expert skill in motor control focusing on powertrain domain applications.
+description: 车用驱动电机控制算法。覆盖 PMSM/感应电机磁场定向控制（FOC）、MTPA 与弱磁控制、无位置传感器估计、扭矩脉动与 NVH 抑制、效率优化及电机功能安全。
 use_cases:
-- POWERTRAIN system development
-- Motor Control optimization
-- Production ECU implementation
+- 表贴式/内置式 PMSM 的 FOC 电流环与 MTPA 控制实现
+- 基速以上弱磁控制（field weakening）与电压限制处理
+- 旋变/编码器信号解码、零位校准与角度补偿
+- 无位置传感器控制（反电势/高频注入）在低速与高速的应用
+- 扭矩脉动抑制（谐波注入/死区补偿）与电磁噪声优化
+- 电机参数在线辨识（电阻/电感随温度变化）与自适应控制
+- 电机过温/退磁保护与降额策略开发
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩失控安全目标 ASIL-C/D）
+- GB/T 18488.1:2015（电动汽车用驱动电机系统技术条件）
+- GB/T 18488.2:2015（驱动电机系统试验方法）
+- ISO 21498-2:2021（电驱动系统电压等级与性能要求）
+- AUTOSAR Classic 4.4（E2E Profile 4、Dem/FiM）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 电机类型与控制框架
 
-  ## Core Competencies
+  | 类型 | 特点 | 典型应用 |
+  |---|---|---|
+  |SPM（表贴式 PMSM）| Ld ≈ Lq，i_d=0 控制简单 | 中小功率 |
+  |IPM（内置式 PMSM）| Lq > Ld，可利用磁阻扭矩 | 主流乘用车 |
+  |IM（感应电机）| 无永磁体、高速好 | 高性能/成本敏感 |
 
+  三环控制：电流环（10-20 kHz，与 PWM 同步）→ 速度环（1-2 kHz）→ 扭矩/位置环（100-200 Hz）。
 
-  Expert in motor control for automotive powertrain systems.
+  ## 2. 磁场定向控制（FOC）
 
+  - 坐标变换：三相电流 → Clarke（αβ）→ Park（dq）→ d/q 轴电流独立 PI 控制 + 前馈解耦（ω·Lq·iq、ω·Ld·id + ω·ψf）。
+  - SPM：i_d_ref = 0，扭矩 T = 1.5·p·ψf·iq。
+  - IPM：MTPA（最大扭矩每安培）按 Ld/Lq 与 ψf 计算最优 id/iq 分配，降低铜耗（典型效率提升 2-5%）。
+  - 弱磁：高速时反电势接近母线电压上限，施加负 id 削弱气隙磁密，扩展恒功率区；需电压约束环（抗饱和）避免电流环饱和。
 
-  ## Approach
+  ## 3. 位置与速度反馈
 
+  - 旋变（Resolver）：激励 10-20 kHz，正余弦解调得到角度，精度典型 ±0.1-0.5°；需零位校准与角度补偿（安装偏差/谐波误差）。
+  - 编码器：增量式（A/B/Z）或绝对值，分辨率典型 1024-2048 线。
+  - 无位置传感器：中高速用滑模观测器/龙伯格观测器估计反电势；低速用高频脉冲注入（IPM 凸极性）；启动阶段需开环拖动切换。
+  - 速度估算：角度差分 + 低通滤波，或 PLL 锁相估算，避免噪声放大。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 参数自适应与效率优化
 
-  2. Design solution following AUTOSAR patterns
+  - 定子电阻随温度变化（铜温度系数 ≈ 0.0039/℃），在线辨识用于电流环解耦与磁链估计。
+  - 电感随电流饱和变化，查表修正 MTPA 与弱磁点。
+  - 效率优化：轻载时降低开关频率/减少开关次数，或采用 DPWM（不连续 PWM）降低开关损耗。
 
-  3. Implement with safety and security considerations
+  ## 5. 扭矩脉动与 NVH
 
-  4. Validate per ISO 26262 requirements
+  - 脉动来源：齿槽扭矩、磁钢谐波、死区效应、电流谐波。
+  - 抑制：谐波电流注入（5/7 次）、死区补偿、斜极/斜槽设计、电流环带宽提升。
+  - 电磁噪声：径向电磁力波激励定子机壳，开关频率避开结构模态或扩频。
 
+  ## 6. 失效与安全
 
-  ## Deliverables
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | 旋变故障 | 信号幅值/合理性校验 | 切换到无位置传感器或安全停机 |
+  | 扭矩偏差 | 监控通道比较 iq 与扭矩请求 | 安全关断（ASIL-C/D） |
+  | 过温/退磁风险 | 温度模型 | 降额 |
+  | 电流传感器故障 | 三相电流和为零校验 | 重构电流或停机 |
+  | 通信丢失 | E2E 超时 | 扭矩归零 |
 
+  - FTTI 典型 10-50 ms；扭矩监控独立于主 FOC 通路。
 
-  - Technical specification
+  ## 7. 验证方法
 
-  - Implementation (C/C++/Model)
+  - 台架：效率 MAP、扭矩精度（±3-5%）、转速范围、弱磁特性、扭矩脉动测量。
+  - HIL：传感器故障、扭矩指令异常、母线波动注入，验证安全关断。
+  - 整车：NVH（加速噪声/阶次）、动力响应、连续高速热稳定性。
+  - 标准试验：GB/T 18488.1/.2 性能与试验方法。
 
-  - Test cases and results
+  ## 8. 典型参数区间（供设计参考）
 
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 电流环带宽 | 1-3 kHz | 采样 10-20 kHz |
+  | 速度环带宽 | 50-200 Hz | 采样 1-2 kHz |
+  | 扭矩环周期 | 5-10 ms | 100-200 Hz |
+  | 旋变精度 | ±0.1-0.5° | 含零位校准 |
+  | MTPA 效率增益 | 2-5% | 相对 id=0 |
+  | 扭矩精度 | ±3-5% | 全温全压 |
+  | 最高转速 | 12000-20000 rpm | 弱磁扩速 |
+  | 扭矩监控 FTTI | 10-50 ms | ASIL-C/D |
+  ## 9. 实现与集成要点
+  - 电流环执行顺序：采样相电流 → 角度读取与补偿 → Clarke/Park → dq PI（含解耦前馈）→ 逆 Park → SVPWM → 死区补偿 → 比较器更新；全过程在 PWM 中断中完成，执行时间典型 < 50 μs。
+  - 角度零位校准：低速开环拖动至固定电角度，比较编码器/旋变读数与估算反电势相位，偏差写入偏移量并在整温度范围补偿。
+  - 电流传感器偏置校准：停机时采样零电流偏置并滤波，运行中利用三相电流和为零做在线校验，偏差 > 典型 5% 触发故障诊断。
+  - 弱磁进入/退出采用状态机与滞回（典型 200-500 rpm），避免电压环与电流环争用导致扭矩抖动。
+  - 谐振抑制：高速弱磁区电流环与电压源逆变器相互作用可能产生振荡，需加入有源阻尼或降低电流环带宽。
+  - 标定数据管理：MTPA/弱磁表按温度与母线电压分维存储，需在台架覆盖 -30~60 ℃ 与 0.8-1.1 pu 电压范围。
+  - 台架验收项：峰值扭矩持续性（典型 30 s）、效率 MAP 网格点、扭矩阶跃响应（典型 < 5-10 ms）、最高转速弱磁稳定性。
+  - 整车联调：与 VCU 扭矩斜率、逆变器开关频率、减速器润滑油温协同，避免低速大扭矩工况的扭振与齿啸叫。
+  - 标定数据交付：MTPA/弱磁表、旋变角度补偿表、电流环 PI 参数、扭矩监控阈值需按电机批次与温度分版本管理。
+  - 诊断数据交付：位置信号异常、电流传感器故障、扭矩偏差超限、过温退磁风险的 DTC 与降级路径需形成矩阵。
+  - 台架与整车数据：效率 MAP、外特性、扭矩阶跃响应、NVH 阶次与热稳定性结果需归档并支持回归。
+  - 项目评审点：扭矩精度、弱磁稳定性、位置信号降级与扭矩监控 FTTI 四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 扭矩监控通道须独立于 FOC 主控制，异常在 FTTI 内安全关断
+- 电流环与 PWM 同步，硬实时 10-20 kHz
+- 弱磁与 MTPA 切换须平滑，避免扭矩突变与电流环饱和
+- 位置信号须有冗余/降级路径，旋变故障不得导致扭矩失控
+- 参数自适应须有边界，防止错误参数导致控制发散
+- 扭矩请求需 E2E 保护
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（FOC/MTPA/弱磁算法建模与代码生成）
+- 电机台架与扭矩/转速测量系统
+- dSPACE/NI HIL（故障注入与安全验证）
+- Vector CANoe/CANalyzer（扭矩通信与诊断）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - motor-control
+- foc
+- mtpa
+- field-weakening
+- sensorless
 - iso-26262
-- autosar

@@ -1,68 +1,133 @@
 name: turbocharger-control-007
-version: 1.0.0
+version: 2.0.0
 category: powertrain
 domain: automotive
 subcategory: turbocharger-control
-description: Expert skill in turbocharger control focusing on powertrain domain applications.
+description: 发动机增压系统控制。覆盖废气旁通阀/VGT 增压压力控制、涡轮迟滞改善、喘振与超速保护、排气温度管理、电动增压与双增压协同，以及增压系统诊断。
 use_cases:
-- POWERTRAIN system development
-- Turbocharger Control optimization
-- Production ECU implementation
+- 废气旁通阀（WGT）与可变截面涡轮（VGT）增压压力闭环控制
+- 瞬态工况增压压力前馈与涡轮迟滞（turbo lag）改善策略
+- 压气机喘振与涡轮超速保护（旁通/泄压阀控制）
+- 高海拔/高温环境下的增压压力修正与保护
+- 柴油机的增压-EGR 解耦控制与 NOx-PM 折中
+- 电动涡轮/电子增压器与小涡轮串联系统协同控制
+- 增压压力传感器/执行器故障诊断与降级
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（超压/超速保护安全目标 ASIL-B/C）
+- GB 18352.6:2016（国六排放与 OBD 要求）
+- GB 17691:2018（重型柴油车国六排放要求）
+- ISO 15031-5:2015（排放相关诊断服务）
+- AUTOSAR Classic 4.4（SWC、Dem/FiM、E2E 保护）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 增压系统架构
 
-  ## Core Competencies
+  | 部件 | 功能 | 典型参数 |
+  |---|---|---|
+  | 涡轮/压气机 | 废气驱动压气机压缩空气 | 增压压力 1.2-2.5 bar（绝对） |
+  | WGT | 旁通废气控制增压 | 开度 0-100% |
+  | VGT | 可调喷嘴环截面 | 叶片位置 0-100% |
+  | 中冷器 | 降低进气温度 | 出口温度 40-80 ℃ |
+  | 泄压阀 | 松油门时泄压防喘振 | 弹簧/电子控制 |
+  | 压力传感器 | 增压压力反馈 | 精度 ±1-2% |
 
+  ## 2. 增压压力控制
 
-  Expert in turbocharger control for automotive powertrain systems.
+  - 目标增压压力由扭矩需求与进气量目标换算，受最高压力/排气温度/涡轮转速限制。
+  - 控制结构：前馈MAP（目标增压→WGT/VGT 开度）+ PID 反馈（压力误差），前馈改善瞬态，反馈消除稳态误差。
+  - WGT：开度增大 → 旁通增多 → 增压下降；VGT：叶片关小 → 废气流速提高 → 增压上升（低转响应好，高转需打开防超压）。
+  - 冷启动/低排温：VGT 关小提高排温（有利于后处理起燃），与增压需求折中。
 
+  ## 3. 瞬态与迟滞改善
 
-  ## Approach
+  - 涡轮迟滞（turbo lag）：从踩油门到增压建立的延迟，典型 0.5-2 s（大涡轮更明显）。
+  - 改善措施：
+    - 油门变化时前馈快速调整 VGT/WGT（提前于压力误差出现）。
+    - 瞬时降扭或点火推迟提高排温与废气流速（汽油机）。
+    - 电动增压器/电子涡轮（e-turbo）在低转速补气，响应 < 0.3 s。
+    - 双涡轮/可变截面配合，兼顾低转响应与高转功率。
 
+  ## 4. 保护机制
 
-  1. Analyze requirements against automotive standards
+  | 保护 | 条件 | 动作 |
+  |---|---|---|
+  | 涡轮超速 | 估算转速 > 上限（典型 180000-250000 rpm） | 开大 WGT/VGT |
+  | 压气机喘振 | 流量低于喘振线（松油门/高增压） | 打开泄压阀 |
+  | 超压 | 增压压力 > 限值 | 开 WGT + 限扭 |
+  | 排温过高 | TGT > 850-950 ℃（柴油）/ 950-1050 ℃（汽油） | 加浓/退点火/降增压 |
+  | 中冷器效率下降 | 进气温度过高 | 降增压 + 限扭 |
 
-  2. Design solution following AUTOSAR patterns
+  - 喘振线/喘振裕度由压气机 MAP 给出，需在全工况留 10-20% 裕度。
 
-  3. Implement with safety and security considerations
+  ## 5. 与 EGR/后处理协同
 
-  4. Validate per ISO 26262 requirements
+  - 柴油机 EGR 与 VGT 耦合：VGT 关小提高增压与 EGR 驱动力，但过量 EGR 增加 PM；需解耦控制（协调 MAP）。
+  - 后处理热管理：VGT 关小 + 后喷提高 DOC/DPF 入口温度（再生时 550-650 ℃），与增压控制折中。
+  - 汽油机：增压压力受爆震限制，与点火控制协同（高增压 → 退点火）。
 
+  ## 6. 失效与诊断
 
-  ## Deliverables
+  - 压力传感器故障 → 模型估算替代 + 限扭；执行器卡滞 → 压力跟踪失败 → 跛行。
+  - 泄漏（中冷器/管路）→ 增压压力建立不足，OBD 报"增压不足"故障。
+  - OBD：监测目标与实际增压偏差（典型 > 10-15% 持续），记录 DTC 与冻结帧。
 
+  ## 7. 验证方法
 
-  - Technical specification
+  - 台架：压气机/涡轮 MAP、增压响应、WGT/VGT 特性、超压与喘振边界测试。
+  - HIL：传感器/执行器故障注入，验证保护与降级。
+  - 整车：0-100 km/h 响应、高原（低气压）增压能力、拖挂爬坡、排放与 OBD。
+  - 标定：增压目标 MAP、前馈 MAP、VGT/WGT 开度 MAP。
 
-  - Implementation (C/C++/Model)
+  ## 8. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 增压压力 | 1.2-2.5 bar（绝对） | 视机型 |
+  | 涡轮转速上限 | 180000-250000 rpm | 超速保护 |
+  | 涡轮迟滞 | 0.5-2 s | 机械涡轮 |
+  | VGT 响应时间 | 100-300 ms | 叶片位置 |
+  | 排温上限（柴油） | 850-950 ℃ | 涡轮前 |
+  | 喘振裕度 | 10-20% | 压气机 MAP |
+  | 增压控制周期 | 10-20 ms | ECU |
+  | 增压偏差 OBD 阈值 | 10-15% | 持续判定 |
+  ## 8. 实现与集成要点
+  - 控制任务：增压目标计算 10-20 ms，WGT/VGT 压力环 10 ms，超速/喘振保护 5-10 ms（高优先级任务）。
+  - 压力传感器：增压压力与大气压力传感器做比值计算（绝对压力），海拔变化自动修正目标压力。
+  - 前馈 MAP：目标增压 → 目标废气旁通/叶片位置，按转速/负荷查表并按排温修正，反馈 PID 消除稳态误差。
+  - 执行器诊断：WGT/VGT 位置反馈与目标偏差 > 典型 10-15% 持续时判定卡滞，进入限扭与降级增压模式。
+  - 排温模型：涡轮前排温由喷油量、空燃比与点火提前角估算，避免额外传感器成本并支持保护策略。
+  - 超速保护：涡轮转速由增压比与流量估算，超限时先开大 VGT/WGT，仍超限则请求发动机降扭。
+  - 冷起动：VGT 关小提升排温以加热催化器，与增压需求折中，需限制最大背压保护发动机。
+  - 验收项：增压阶跃响应（超调 < 5-10%）、稳态跟踪误差、失速/高原能力、排放与 OBD、保护 FTTI。
+  - 标定数据交付：增压目标 MAP、WGT/VGT 前馈表、排温模型参数、保护阈值需按发动机与海拔配置分版本管理。
+  - 诊断数据交付：压力传感器、执行器卡滞、超压/超速/喘振的 DTC 与限扭策略需形成完整矩阵。
+  - 台架与整车数据：压气机/涡轮 MAP、瞬态增压响应、高原/拖挂能力、排放与 OBD 结果需归档。
+  - 项目评审点：增压跟踪精度、保护有效性、排放一致性与瞬态响应四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 超压/涡轮超速/喘振保护优先于动力性要求
+- 增压压力控制须在前馈基础上闭环，全工况稳定无振荡
+- 增压-EGR-点火协同须解耦，避免相互耦合导致排放/驾驶性恶化
+- 诊断须覆盖压力传感器、执行器卡滞与管路泄漏
+- 排气温度限制须保护涡轮与后处理材料
+- 高原/高温工况须专门标定增压与保护阈值
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ETAS INCA / AVL CONCERTO（增压 MAP 标定）
+- 发动机台架（增压压力/排温/涡轮转速测量）
+- dSPACE/NI HIL（故障注入与保护验证）
+- MATLAB/Simulink（涡轮增压器与进排气模型）
+- Vector CANoe/CANalyzer（OBD 通信测试）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - powertrain
 - turbocharger-control
-- iso-26262
-- autosar
+- boost-control
+- vgt
+- wastegate
+- turbo-lag
+- obd

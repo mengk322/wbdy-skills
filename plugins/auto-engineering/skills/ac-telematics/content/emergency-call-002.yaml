@@ -1,68 +1,85 @@
 name: emergency-call-002
-version: 1.0.0
+version: 2.0.0
 category: telematics
 domain: automotive
 subcategory: emergency-call
-description: Expert skill in emergency call focusing on telematics domain applications.
+description: 紧急呼叫系统（eCall/NG-eCall）。覆盖碰撞自动触发与手动触发、MSC（最小数据集）语音/数据链路、PSAP 对接、GNSS 位置与车辆数据上报、以及 EU eCall 法规与 NG-eCall 演进。
 use_cases:
-- TELEMATICS system development
-- Emergency Call optimization
-- Production ECU implementation
+- eCall 触发逻辑（碰撞自动/手动 SOS）与优先级
+- Minimum Set of Data（MSC）编码与上报（位置/VIN/时间）
+- CS eCall（语音带内数据）与 NG-eCall（VoLTE/IMS 数据包）
+- PSAP 对接与呼叫建立/保持/挂断流程
+- GNSS 位置获取与备份电源设计
+- EU 2015/758 eCall 法规符合性与测试
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- EU Regulation 2015/758（eCall 强制法规）
+- ETSI TS 121 101 / EN 16062（eCall 数据协议）
+- 3GPP TS 22.101 / TS 24.229（NG-eCall/IMS）
+- UNECE R100（备份电源/高压安全）
+- ISO/SAE 21434:2021（通信安全）
+- ISO 26262:2018（触发功能安全）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  eCall 由触发源（ACU 碰撞信号/SOS 按钮）、TCU、GNSS 接收机、麦克风/扬声器与备份电源组成。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 触发源 | 碰撞信号 + 手动 SOS | 优先级区别 |
+  | MSC 数据 | VIN/位置/时间/方向 | 最小数据集 |
+  | 位置精度 | GNSS 5-10 m | 可融合惯导 |
+  | 备份电源 | ≥ 数分钟（法规） | 碰撞断电后工作 |
+  | 呼叫建立 | < 10-60 s | eCall 要求 |
 
-  Expert in emergency call for automotive telematics systems.
+  ## 2. 触发与流程
 
+  - 自动触发：ACU 检测到碰撞（达到阈值）后通过硬线/CAN 发出碰撞信号，TCU 自动发起 eCall（无需驾驶员操作）；手动触发：驾驶员按 SOS 按钮。
+  - 呼叫建立：TCU 注册网络 → 拨打统一紧急号码（112）→ 建立与 PSAP 的语音/数据链路 → 发送 MSC → 建立语音通话（乘员可与接线员对话）。
+  - MSC：含车辆识别码（VIN）、时间戳、车辆位置（经纬度/航向）、可选乘员数/碰撞方向等，周期性重发直到确认。
+  - 挂断：由 PSAP 或乘员挂断；碰撞后乘员可手动取消误触发。
 
-  ## Approach
+  ## 3. CS eCall 与 NG-eCall
 
+  - CS eCall：在语音信道上用带内调制数据（in-band modem）传输 MSC（ETSI 标准），兼容 2G/3G。
+  - NG-eCall：基于 4G/5G IMS/VoLTE，以数据包（SIP/SDP）传输 MSC，更快更可靠；需网络与 PSAP 支持。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与可靠性
 
-  2. Design solution following AUTOSAR patterns
+  - 备份电源：碰撞可能切断主电源，eCall 须由独立备份电池供电（满足法规时长），保证呼叫完成。
+  - 触发功能安全（ISO 26262）：碰撞信号传输需可靠（冗余/E2E），避免漏触发（危及救援）或误触发（占用资源）。
+  - 通信安全（ISO/SAE 21434）：MSC 与呼叫鉴权，防止伪造紧急呼叫；位置数据保护隐私。
+  - 弱网/无网：无覆盖时缓存并重试；欧盟要求尽可能覆盖。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 法规测试（EU 2015/758）：触发、MSC 内容、呼叫建立时间、位置精度、备份电源时长。
+  - 端到端测试（TCU-网络-PSAP 模拟器）验证呼叫流程与 MSC 传输。
+  - 碰撞/HIL 注入验证自动触发的可靠性与功能安全。
+  - 隐私与通信安全测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- eCall 须符合 EU 2015/758 与 ETSI 数据协议（MSC 内容/格式）
+- 碰撞自动触发须可靠（冗余/E2E），避免漏/误触发
+- 须配备独立备份电源满足法规工作时长
+- 位置（GNSS）须满足精度要求并可融合惯导
+- 通信与位置数据须鉴权与隐私保护（ISO/SAE 21434）
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- ETSI eCall 一致性测试系统
+- PSAP 模拟器（端到端呼叫流程测试）
+- Vector CANoe（碰撞信号与 TCU 通信）
+- GNSS 模拟器（位置测试）
+- 备份电源与碰撞 HIL 测试设备
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - telematics
-- emergency-call
-- iso-26262
-- autosar
+- ecall
+- emergency
+- msc
+- psap
+- gnss
+- safety

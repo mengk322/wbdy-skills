@@ -1,68 +1,106 @@
 name: steering-feel-007
-version: 1.0.0
+version: 2.0.0
 category: steering
 domain: automotive
 subcategory: steering-feel
-description: Expert skill in steering feel focusing on steering domain applications.
+description: 转向手感（Steering Feel）调校与目标设定。覆盖扭矩-转角梯度（Build-up）、中心区感（On-center）、回正性（Returnability）、阻尼、摩擦/迟滞补偿，主观评价与客观指标（KPI）映射，以及手感与助力曲线、整车操纵稳定性的耦合关系。
 use_cases:
-- STEERING system development
-- Steering Feel optimization
-- Production ECU implementation
+- 转向手感目标设定（运动/舒适/均衡风格）与客观 KPI 定义
+- 扭矩-转角梯度（Build-up gradient）与中心区感（On-center/Off-center）设计
+- 回正性（Returnability）与阻尼匹配，抑制高速摆动（wander）与回正不足
+- 摩擦（库仑/黏性）、迟滞（hysteresis）、惯量补偿前馈实现
+- 主观评价（整车±driver feel）与客观台架/整车测试的相关性建模
+- 手感与 EPS 助力曲线、转向传动比、悬架 K&C 的耦合调校
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（手感功能作为助力控制的一部分，不得违反安全目标）
+- ISO 15037-1（车辆动力学试验方法，转向特性测试）
+- SAE J670（车辆动力学术语与坐标系定义）
+- ISO 8855（车辆动力学坐标系）
+- AUTOSAR Classic 4.4（手感参数标定 via XCP/ASAP2）
+instructions: |
+  ## 1. 转向手感的构成
 
-  ## Core Competencies
+  转向手感是驾驶员通过方向盘感知的力矩反馈，由三部分叠加：
+  - 机械反馈：轮胎回正力矩、主销拖距、转向系统摩擦与惯量（物理固有）。
+  - 助力特性：EPS 助力曲线削弱/重塑机械反馈（助力的" Filtering"效应）。
+  - 主动手感功能：回正、阻尼、摩擦/惯量补偿等前馈项（控制注入）。
 
+  手感设计目标：在低速提供轻盈助力，在高速提供沉稳与路感，在中心区提供稳定与精确。
 
-  Expert in steering feel for automotive steering systems.
+  ## 2. 客观 KPI（ steering feel metrics ）
 
+  | KPI | 定义 | 典型目标区间 | 影响 |
+  |---|---|---|---|
+  | Build-up gradient | 手力矩-转向角斜率（N·m/deg） | 随车型，中心区 0.05-0.2 | 转向增益与路感强度 |
+  | On-center feel | 中心区 ±5-10 deg 的力矩-角梯度 | 高梯度=精准，低梯度=舒适 | 高速直线稳定性 |
+  | Returnability | 松手后方向盘回中时间/超调 | 0.5-1.5 s，超调 < 10% | 回正完全性与摆动 |
+  | Steering torque deadband | 手力矩死区 | 0.3-0.8 N·m | 误助力与中心模糊 |
+  | Hysteresis | 正反向转向的力矩差 | 越小越好 | 中心区"黏滞感" |
+  | Off-center build-up | 离开中心区后力矩上升速率 | 平滑连续 | 转向线性感 |
+  | Road feedback | 路面扰动传递到方向盘的力矩 | 主观评价为主 | 路感丰富度 |
 
-  ## Approach
+  ## 3. 手感功能实现
 
+  ### 3.1 助力曲线与手感耦合
+  - 助力曲线 K(v)·f(T_hand) 直接决定手力矩-转角梯度，是手感的主因。
+  - 高速降低助力 → 机械反馈占比上升 → 手感变沉、路感增强。
+  - 低速增大助力 → 机械反馈被削弱 → 手感轻盈但路感减弱（需补偿）。
 
-  1. Analyze requirements against automotive standards
+  ### 3.2 回正性（Returnability）
+  - 回正力矩 = 轮胎自回正力矩（物理）+ 主动回正力矩（控制注入）。
+  - 主动回正基于转向角 δ 与车速 v：T_return = K_ret(v)·δ，车速越高回正越强（但需配合阻尼防摆）。
+  - 回正过强 → 高速摆动（wander）/回正超调；过弱 → 回正不足、需驾驶员手动回正。
 
-  2. Design solution following AUTOSAR patterns
+  ### 3.3 阻尼（Damping）
+  - 按车速与转向角速度叠加阻尼项 T_damp = K_damp(v)·δ_dot，抑制振荡与超调。
+  - 高速大阻尼保证稳定，低速小阻尼保证响应轻快。
 
-  3. Implement with safety and security considerations
+  ### 3.4 摩擦/迟滞/惯量补偿
+  - 库仑摩擦前馈：T_fric = F_c·sign(δ_dot)，补偿机械摩擦死区，提升中心区灵敏度。
+  - 黏性摩擦前馈：T_visc = B·δ_dot，与速度成正比的阻尼补偿。
+  - 迟滞补偿：正反向切换时补偿摩擦力矩差，减小中心区"黏滞感"。
+  - 惯量补偿：J·δ_ddot 前馈，提升转向瞬时响应，抑制超调。
 
-  4. Validate per ISO 26262 requirements
+  ## 4. 主观评价与客观 KPI 映射
 
+  - 主观评价：专业试车员按 10 分制评价（中心感、回正、路感、线性度、转向精度等），通常 6-8 项为维度。
+  - 相关性建模：用回归/机器学习建立客观 KPI 与主观评分的映射，指导调校方向（如"回正评分低 → 增大 K_ret 或减小阻尼"）。
+  - 目标分解：市场定位（运动/舒适）→ 主观目标画像 → 客观 KPI 目标 → 助力曲线/补偿参数标定。
 
-  ## Deliverables
+  ## 5. 与整车动力学耦合
 
+  - 转向传动比（可变齿比）：影响转向增益与手感梯度，需与助力曲线协同。
+  - 悬架 K&C（主销后倾角/拖距）：决定物理回正力矩，是主动回正的基础。
+  - 轮胎回正力矩：随侧向加速度与载荷变化，是路感的主要来源。
+  - 与 ESC/扭矩矢量的协同：极限工况下需保证手感不误导驾驶员（如不足转向时的力矩反馈）。
 
-  - Technical specification
+  ## 6. 标定与验证
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 台架：转向机器人（steering robot）施加正弦/阶跃转角，测量力矩-角曲线，提取 Build-up、迟滞、回正 KPI。
+  - 整车：主观评价路线（低速停车场/高速直线/连续弯道/颠簸路），多轮迭代标定。
+  - 数据驱动：采集大量实车数据，建立手感参数-评分数据库，支持新项目快速调校。
+  - 一致性：不同温度/电压/磨损状态下的手感一致性验证。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 手感功能不得违反 ISO 26262 安全目标（如回正/补偿不得导致非预期转向）
+- 参数标定需覆盖温度/电压/磨损范围的一致性
+- 手感与助力曲线耦合，调校需整车级验证
+- 主观评价需与客观 KPI 建立可追溯映射
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（手感算法建模）
+- 转向机器人测试台架（steering robot + torque sensor）
+- Vector CANoe + XCP/ASAP2（在线标定）
+- CarSim/整车动力学仿真
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - steering
 - steering-feel
-- iso-26262
-- autosar
+- tuning
+- returnability
+- kpi
+- subjective-evaluation

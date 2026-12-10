@@ -1,68 +1,87 @@
 name: platooning-002
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: platooning
-description: Expert skill in platooning focusing on v2x domain applications.
+description: 车辆编队（Platooning）技术。覆盖 V2V 编队控制（CACC）、车间距策略、匀速/加减速协同、编队 Join/Leave 管理、以及 String Stability、通信失效降级与测试验证。
 use_cases:
-- V2X system development
-- Platooning optimization
-- Production ECU implementation
+- 协同自适应巡航（CACC）控制与 V2V 前车状态融合
+- 恒定车间距/时距（Time Gap）策略与标定
+- 编队形成（Join）/离队（Leave）/队首切换管理
+- String Stability（队列稳定性）分析与控制
+- 通信丢包/延迟下的降级（退化为 ACC）策略
+- 编队 HIL 与多车外场（燃油经济性/平顺性）验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- SAE J2735/J2945（V2V 消息与性能）
+- 3GPP TS 23.285（V2X 架构）
+- ISO 22179/ISO 15622（ACC 标准）
+- ISO 26262:2018（编队控制功能安全）
+- ISO/SAE 21434:2021（通信安全）
+- UNECE R155（CSMS）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  编队由队首车（Leader）与跟随车组成，跟随车通过 V2V 接收前车状态（位置/速度/加速度），用 CACC 控制车间距。
 
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 时距（Time Gap） | 0.6-1.5 s | 越小节油越多但风险高 |
+  | 通信频率 | 10 Hz | BSM/CAM |
+  | 控制周期 | 10-20 ms | CACC |
+  | 最大编队规模 | 3-8 车 | 受通信与管理限制 |
+  | 车间距控制精度 | ±0.5-1 m | 稳态 |
 
-  Expert in platooning for automotive v2x systems.
+  ## 2. CACC 控制
 
+  - 目标间距 = 时距 × 本车速度 + 静止间距（如 2-5 m）。
+  - 控制输入：本车速度/加速度 + 前车状态（V2V）→ 计算期望加速度 → 驱动/制动执行。
+  - 与前车加速度前馈（V2V 提供），比传统 ACC（仅雷达测距）响应更快、间距更稳。
+  - String Stability：控制律需保证扰动沿队列不放大（如 |H(jω)| ≤ 1），避免"橡皮筋"效应导致追尾。
 
-  ## Approach
+  ## 3. 编队管理
 
+  - Join：目标车接近编队尾部，协商加入，分配队列位置与 ID。
+  - Leave：跟随车主动离队或队首退出，后车接管或重组。
+  - 队首切换：队首离开时指定新车队首，重新广播。
+  - 状态机与 ID 管理保证队列一致性。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与降级
 
-  2. Design solution following AUTOSAR patterns
+  - 通信丢包/延迟：连续丢包超过阈值（如 0.3-1 s）降级到雷达 ACC（增大时距），仍失效则驾驶员接管。
+  - 紧急制动：队首紧急制动信息通过 V2V 快速传播（优先消息），跟随车同步制动。
+  - 消息鉴权（ISO/SAE 21434, R155）防伪造前车状态导致追尾。
+  - 功能安全（ISO 26262）：CACC 控制 ASIL 定级，执行器故障降级。
+  - 人机共驾：驾驶员可随时介入（踩油门/刹车退出编队）。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL：注入通信丢包/延迟/前车急刹验证 CACC 与降级。
+  - 多车外场：编队行驶验证节油（典型 5-15%）、平顺性与 string stability。
+  - 指标：间距误差、速度波动传播、接管次数、通信鲁棒性。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 编队控制须保证 String Stability，避免扰动放大导致追尾
+- 通信丢包/延迟须降级到 ACC 或人工接管
+- 紧急制动信息须优先快速传播（V2V）
+- V2V 消息须鉴权防伪造（ISO/SAE 21434, R155）
+- 驾驶员须可随时介入退出编队
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2V 消息仿真与丢包注入）
+- dSPACE/NI HIL（CACC 控制与降级验证）
+- MATLAB/Simulink（CACC/队列稳定性建模）
+- VEINS/SUMO（车队交通仿真）
+- 多车编队外场测试平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
 - platooning
-- iso-26262
-- autosar
+- cacc
+- string-stability
+- time-gap
+- v2v
+- fuel-economy

@@ -1,68 +1,88 @@
 name: multi-zone-control-001
-version: 1.0.0
+version: 2.0.0
 category: hvac
 domain: automotive
 subcategory: multi-zone-control
-description: Expert skill in multi zone control focusing on hvac domain applications.
+description: 多温区空调控制技术。覆盖双区/三区/四区独立温度控制、分区风门与出风口、后排独立空调、日照/乘员分区补偿、以及分区温度一致性控制与诊断。
 use_cases:
-- HVAC system development
-- Multi Zone Control optimization
-- Production ECU implementation
+- 双区/三区/四温区 HVAC 架构与风道分区设计
+- 分区温度混合风门与出风口独立控制
+- 日照/乘员/负荷的分区前馈补偿
+- 后排独立空调（后吹风/后控制）与联动
+- 分区温度一致性控制与串扰抑制
+- 多温区传感器/执行器诊断与 HIL 验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 15005（车辆人机工程，HMI）
+- ISO 16329 / SAE J1263（车内温度分布测量）
+- ISO 16750（电气环境）
+- AUTOSAR Classic（Climate SWC，多实例）
+- ISO 14229 UDS（诊断服务）
+- ISO/SAE 21434:2021（网联空调安全）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  多温区空调将车内分为左/右（前排）、后排等独立区域，每区有独立温度混合风门、传感器与控制回路。
 
+  | 温区 | 典型配置 | 独立要素 |
+  |---|---|---|
+  | 双区 | 主驾/副驾 | 左右温度风门 + 左右出风 |
+  | 三区 | 前排左/右 + 后排 | 加后排出风/控制 |
+  | 四区 | 四个座位 | 独立风门/出风/座位传感 |
 
-  Expert in multi zone control for automotive hvac systems.
+  ## 2. 工作原理
 
+  - 每区独立采集温度（如车内左/右温度传感器）与设定值，独立控制温度混合风门与出风，实现个性化温度（如主驾 22 °C，副驾 25 °C）。
+  - 分区控制通过独立的空气混合室/风道实现，避免冷热气串扰（物理隔离或风门密封）。
+  - 日照补偿：阳光直射侧（如副驾）热负荷大，前馈增加该侧制冷量（分区日照传感或模型）。
+  - 后排独立：后排乘员可独立设定温度/风量（后排控制面板或 App），前排可联动控制（如"后排同步"）。
 
-  ## Approach
+  ## 3. 控制与耦合
 
+  - 多区共用压缩机/鼓风机（或双鼓风机），需协调总制冷量与各区需求（分配算法），避免一区过度制冷导致另一区不足。
+  - 温度一致性：控制各区温度达到设定值且稳定，区际温差可控（如设定差 3 °C 时实际差 2-4 °C）。
+  - 串扰抑制：一个区风门动作不应显著影响邻区温度（解耦控制）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数区间
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 温区数量 | 2-4 区 | 双区/三区/四区 |
+  | 分区控温精度 | ±0.5-1.5 °C | 达到设定值 |
+  | 区际温差（同设定） | < 2 °C | 一致性 |
+  | 风门响应 | < 1-2 s | 混合风门调节 |
+  | 温度传感器 | NTC，±0.5 °C | 车内各区 |
+  | 鼓风机 | 100-600 m³/h | 共用/双鼓风机 |
 
-  3. Implement with safety and security considerations
+  ## 5. 诊断与验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 各区传感器/风门执行器独立诊断（卡滞/偏差/开路），报 DTC 并降级（如 fix 到默认温度）。
+  - 传感器故障可借助其他区传感器或模型估算（冗余推断）。
+  - 验证：环境舱分区温度测试（各区热电偶阵列，ISO 16329），温度一致性与响应；HIL 注入执行器/传感器故障验证降级；主观评价（分区独立性/舒适性）。
+  - 通信（Lin/CAN）与 EMC（ISO 16750）测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 多温区须独立温度控制并抑制区际串扰
+- 日照/乘员负荷须分区前馈补偿
+- 压缩机/鼓风机须协调分配制冷量，避免顾此失彼
+- 各区传感器/风门故障须独立诊断并降级
+- 须经环境舱分区温度测试（ISO 16329）验证一致性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 环境舱与热电偶阵列（分区温度测试）
+- MATLAB/Simulink（多区解耦控制算法）
+- dSPACE/NI HIL（多区控制与故障注入）
+- Vector CANoe（多区通信与诊断）
+- CFD 仿真（风道分区与串扰分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - hvac
-- multi-zone-control
-- iso-26262
-- autosar
+- multi-zone
+- dual-zone
+- climate-control
+- decoupling
+- rear-hvac
+- thermal-comfort

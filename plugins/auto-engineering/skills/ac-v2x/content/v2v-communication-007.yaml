@@ -1,68 +1,84 @@
 name: v2v-communication-007
-version: 1.0.0
+version: 2.0.0
 category: v2x
 domain: automotive
 subcategory: v2v-communication
-description: Expert skill in v2v communication focusing on v2x domain applications.
+description: 车-车（V2V）通信应用与技术。覆盖车辆间状态交换（BSM/CAM）、前向碰撞预警（FCW）、紧急制动预警（EBW）、盲区/变道预警、协同预警算法与消息可靠性管理。
 use_cases:
-- V2X system development
-- V2V Communication optimization
-- Production ECU implementation
+- V2V 基本安全消息（BSM/CAM）交换与解析
+- 前向碰撞预警（FCW）与紧急制动预警（EBW）算法
+- 盲区警告（BSD）/变道警告（LCA）的 V2V 增强
+- 车辆轨迹预测与碰撞时间（TTC）计算
+- 消息丢失/延迟下的应用降级与告警策略
+- V2V 应用 HIL 与外场测试验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- SAE J2735（BSM 消息字典）
+- SAE J2945/1（V2V 最小性能要求）
+- 3GPP TS 23.285 / ETSI TS 102 637（V2X 架构与 CAM）
+- ISO 21448 SOTIF（功能不足场景）
+- ISO/SAE 21434:2021（通信安全）
+- UNECE R155（CSMS）
+instructions: |
+  ## 1. 应用架构
 
-  ## Core Competencies
+  V2V 通过 PC5（C-V2X）或 DSRC 交换 BSM/CAM，应用层基于邻车状态运行安全应用。
 
+  | 应用 | 输入 | 输出 | 典型要求 |
+  |---|---|---|---|
+  | FCW | 前车位置/速度/加速度 | 前向碰撞告警 | TTC < 2-3 s |
+  | EBW | 前车紧急制动状态 | 紧急制动预警 | 前车减速度 > 0.4 g |
+  | BSD/LCA | 邻车位置/速度 | 盲区/变道告警 | 覆盖侧后方 3-8 m |
+  | DNPW | 邻车路径 | 偏离路径告警 | 预测轨迹交叉 |
 
-  Expert in v2v communication for automotive v2x systems.
+  ## 2. 消息处理
 
+  - BSM 内容：车辆 ID（假名）、位置（GNSS + 高程）、速度、航向、加速度、尺寸、制动状态，发送 10 Hz。
+  - 数据融合：V2V 消息与本车传感器（雷达/摄像头）融合，提升感知范围与准确性（超越视距 NLOS 场景）。
+  - 时间同步：使用 GNSS 时间戳对齐多车数据，延迟补偿（外推当前状态）。
 
-  ## Approach
+  ## 3. 预警算法
 
+  - TTC（碰撞时间）：基于相对位置/速度/加速度计算；考虑驾驶员反应时间（1-1.5 s）与制动能力。
+  - 轨迹预测：用恒定速度/加速度模型或地图约束预测未来 2-5 s 轨迹，检测路径交叉。
+  - 误报抑制：过滤静止车/并行车道/超 range 目标；结合地图与车道级定位减少误告警。
+  - 分级告警：注意级（视觉）→ 警告级（声光）→ 干预级（与 AEB 联动）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与可靠性
 
-  2. Design solution following AUTOSAR patterns
+  - 消息签名鉴权（IEEE 1609.2 / C-V2X 证书），防伪造（ISO/SAE 21434, R155）。
+  - 消息丢失/延迟监控：连续丢包或超时标记目标不可信，应用降级或抑制告警避免误报。
+  - SOTIF：处理功能不足场景（GNSS 漂移、消息延迟、复杂交通），通过场景库验证。
+  - 隐私：假名证书周期更换。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - HIL/CANoe：注入多车场景（切车/紧急制动/交叉路口）验证预警逻辑与时序。
+  - 外场测试：真实多车编队/路口场景，测量检测率与误报率。
+  - 一致性：SAE J2735/J2945.1 消息与性能要求测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- BSM 发送频率与内容须符合 SAE J2735/J2945.1 最小性能要求
+- 预警算法须处理消息丢失/延迟，避免误报
+- V2V 消息须签名鉴权防伪造（ISO/SAE 21434, R155）
+- 须融合本车传感器并做时间同步与延迟补偿
+- 须通过 HIL 与外场测试验证检测率与误报率
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe/VT（V2V 场景仿真与消息注入）
+- dSPACE/NI HIL（预警算法验证）
+- NS-3/VEINS（网络与交通仿真）
+- GNSS/惯导组合测试设备
+- 外场测试车与多车协同平台
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - v2x
-- v2v-communication
-- iso-26262
-- autosar
+- v2v
+- fcw
+- ebw
+- bsm
+- safety-message
+- sensor-fusion

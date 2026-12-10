@@ -1,68 +1,91 @@
 name: wiper-systems-006
-version: 1.0.0
+version: 2.0.0
 category: body
 domain: automotive
 subcategory: wiper-systems
-description: Expert skill in wiper systems focusing on body domain applications.
+description: 雨刮与洗涤系统控制。覆盖雨刮电机（直流/无刷）与连杆机构、雨量感应自动雨刮（Rain Sensor）、前/后雨刮与洗涤联动、间歇/速度控制、以及堵转保护与诊断。
 use_cases:
-- BODY system development
-- Wiper Systems optimization
-- Production ECU implementation
+- 雨刮电机与连杆机构（四连杆/六连杆）设计
+- 雨量传感器（红外/电容）信号与自动雨刮控制
+- 前/后雨刮速度/间歇（Interval）控制策略
+- 洗涤泵与雨刮联动（喷洗-刮扫时序）
+- 雨刮堵转/过载/复位（Park）控制与诊断
+- LIN/CAN 通信与雨刮故障诊断（DTC）
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（雨刮安全相关功能评估，视野保障）
+- UNECE R43（风挡玻璃与视野）
+- ISO 15005（人机工程，雨刮操控）
+- ISO 14229 UDS（诊断服务）
+- ISO 16750（电气环境）
+- LIN Specification 2.2（雨量传感器通信）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  雨刮系统由雨刮电机（含复位开关）、连杆机构、刮臂刮片、雨量传感器、洗涤泵与 BCM/雨刮模块组成。
 
+  | 部件 | 典型参数 | 说明 |
+  |---|---|---|
+  | 雨刮电机 | 12 V，堵转 20-40 A | 蜗轮蜗杆减速 |
+  | 刮扫速度 | 低速 40-60 次/min，高速 60-80 次/min | 前雨刮 |
+  | 刮扫角度 | 主驾 100-120°，副驾 90-110° | 覆盖风挡 |
+  | 雨量传感器 | 红外散射/电容 | LIN 输出雨量等级 |
+  | 洗涤泵 | 0.5-1.5 A，压力 100-300 kPa | 前/后独立 |
 
-  Expert in wiper systems for automotive body systems.
+  ## 2. 工作原理
 
+  - 速度控制：电机通过电刷抽头/ PWM 调速实现低速/高速；间歇档按设定周期（1-10 s 可调）短时刮扫。
+  - 复位控制：电机内置复位开关（Park Switch），关闭雨刮时自动回到风挡下沿原位（Park Position）。
+  - 自动雨刮：雨量传感器（安装在风挡内侧）发射红外光，检测水滴散射量，输出雨量等级（0-10），BCM 据此自动调节刮扫速度与间歇。
+  - 洗涤联动：按下洗涤开关，洗涤泵喷水 0.5-1.5 s，延时后雨刮自动刮扫 2-4 次，清除污物。
+  - 后雨刮：独立电机，通常单速 + 间歇，与后洗涤联动。
 
-  ## Approach
+  ## 3. 连杆机构与力学
 
+  - 四连杆/六连杆将电机旋转转为刮臂往复摆动，需保证刮片贴合风挡曲率（压力均匀，典型 10-20 N/m）。
+  - 刮臂压力不足导致刮不净，过大导致噪音与磨损；需匹配刮片橡胶与风挡曲率。
+  - 冬季积雪/结冰时负载剧增，电机堵转保护（电流超限超时断电）防止烧毁。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与诊断
 
-  2. Design solution following AUTOSAR patterns
+  - 视野保障为安全相关：雨刮失效（尤其雨天）影响驾驶员视野，需诊断并提示（雨刮/洗涤故障灯）。
+  - 堵转保护：电机电流超限持续（如 > 2-5 s）断电并报 DTC，防止电机/连杆损坏。
+  - 雨量传感器故障诊断：LIN 超时/信号异常时退回手动雨刮模式（降级）。
+  - 复位开关故障检测：无法复位时报 DTC。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与验证
 
-  4. Validate per ISO 26262 requirements
+  | 失效模式 | 影响 | 机制 |
+  |---|---|---|
+  | 电机堵转 | 无法刮扫/烧毁 | 过流保护+DTC |
+  | 复位开关失效 | 刮片停位不正 | 检测+DTC |
+  | 雨量传感器故障 | 自动雨刮失效 | 降级手动 |
+  | 连杆磨损 | 刮不净 | 耐久试验 |
 
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  验证：刮扫性能（覆盖率/刮净度，符合 R43 视野要求）；雨量传感器标定（不同雨强）；堵转保护测试；耐久试验（数十万次刮扫）；LIN 通信与诊断测试。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 雨刮失效影响视野，须诊断并通过故障灯提示驾驶员
+- 堵转/过载须断电保护（典型 2-5 s）并报 DTC，防止烧毁
+- 雨量传感器故障时须降级到手动雨刮模式
+- 刮片压力与覆盖率须保证风挡视野（UNECE R43）
+- 雨刮须能可靠复位到 Park 位置
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（LIN/CAN 与诊断测试）
+- dSPACE/NI HIL（雨刮逻辑与故障注入）
+- MATLAB/Simulink（自动雨刮控制算法）
+- 淋雨试验台与雨量标定设备
+- 耐久试验台（刮扫循环寿命）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - body
-- wiper-systems
-- iso-26262
-- autosar
+- wiper
+- rain-sensor
+- auto-wiper
+- park-switch
+- washer
+- diagnostics

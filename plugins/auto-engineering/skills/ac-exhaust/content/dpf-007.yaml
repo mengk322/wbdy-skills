@@ -1,68 +1,134 @@
 name: dpf-007
-version: 1.0.0
+version: 2.0.0
 category: exhaust
 domain: automotive
 subcategory: dpf
-description: Expert skill in dpf focusing on exhaust domain applications.
+description: 柴油颗粒捕集器（DPF）系统与控制。覆盖壁流式捕集机理、碳烟加载模型与压差估算、主动/被动再生控制、灰分积累与寿命、DOC/SCR 协同、DPF 相关 OBD 监测与保护策略。
 use_cases:
-- EXHAUST system development
-- Dpf optimization
-- Production ECU implementation
+- 壁流式 DPF 捕集效率与背压特性设计（SiC/堇青石载体）
+- 基于压差/排温/工况的碳烟加载量（soot mass）估算
+- 主动再生（后喷/DOC 加热）与被动再生（NO2/OC）策略控制
+- 再生过程温度/空速/碳烟量闭环控制与再生成功判定
+- 灰分（ash）积累估算与维护/更换提醒
+- DPF 堵塞、再生失败、压差传感器故障的 OBD 诊断
+- SCRF（SCR 涂层 DPF）中 SCR 与 DPF 再生协同控制
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- GB 17691:2018（重型柴油车国六排放与 OBD 要求）
+- GB 18352.6:2016（轻型柴油车国六排放）
+- ISO 15031-5:2015（排放相关诊断服务）
+- SAE J1979（OBD-II 诊断服务）
+- EU 2018/858（型式认证框架）
+- ISO 14229-1:2020（UDS 诊断服务）
+instructions: |
+  ## 1. 结构与捕集机理
 
-  ## Core Competencies
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 载体材料 | SiC / 堇青石 | 壁流式蜂窝 |
+  | 孔密度 | 200-300 cpsi | 壁流交替封堵 |
+  | 壁厚 | 0.2-0.4 mm | 影响背压与捕集 |
+  | 过滤面积 | 2-8 m² | 视排量 |
+  | 捕集效率 | > 95-99% | 质量/数量 |
+  | 碳烟加载上限 | 3-8 g/L（体积） | 再生触发阈值 |
 
+  - 排气强制穿过多孔壁面，颗粒被捕集在通道壁与表层（soot cake）；随着加载，过滤效率上升但背压增加。
+  - 背压 ΔP 与碳烟量、排气流量、温度相关：ΔP = K·(μ·Q·m_soot + ...)，压差传感器用于估算加载量。
 
-  Expert in dpf for automotive exhaust systems.
+  ## 2. 碳烟加载模型
 
+  - 基于发动机工况（转速/负荷/空燃比/EGR 率）查表得到发动机原排碳烟生成率，积分得到累计碳烟量。
+  - 压差修正：实际压差与模型压差比较，自适应修正模型参数（考虑灰分与泄漏）。
+  - 温度/流量影响：高温低流量时扩散再生消耗部分碳烟（被动再生），需在模型中扣除。
 
-  ## Approach
+  ## 3. 再生控制
 
+  | 再生类型 | 机理 | 条件 | 温度 |
+  |---|---|---|---|
+  | 被动再生 | NO2/OC 连续氧化 | 排温 > 250-350 ℃，NO2 充足 | 250-450 ℃ |
+  | 主动再生 | 后喷燃油在 DOC 氧化升温 | 碳烟达阈值或压差高 | 550-650 ℃ |
+  | 驻车再生 | 停车状态下高速再生 | 用户触发/低速工况多 | 550-650 ℃ |
 
-  1. Analyze requirements against automotive standards
+  - 主动再生过程：后喷（或排气管喷油）→ DOC 氧化放热 → DPF 入口温度升至 550-650 ℃ → 碳烟氧化燃烧（O2/NO2）→ 压差下降 → 再生结束。
+  - 控制闭环：目标温度 + 目标空速 + 碳烟燃烧速率估算；温升速率典型 50-200 ℃/min，避免热冲击。
+  - 再生时机：碳烟加载量达阈值（典型 3-8 g/L）或压差超限；避免在低负荷/短途频繁触发。
+  - 再生成功判定：压差下降至目标、模型碳烟量低于下限、再生持续时间满足。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 灰分与寿命
 
-  3. Implement with safety and security considerations
+  - 灰分来自机油添加剂（Ca/Zn/Mg）不可再生，随里程累积（典型 0.1-0.5 g/1000 km），导致残余背压上升。
+  - 灰分估算：基于机油消耗率与添加剂含量模型；达到上限（典型 20-40 g/L）提示清洗/更换。
+  - 灰分使压差基线抬高，需与碳烟模型解耦，避免再生误触发。
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效与 OBD
 
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | DPF 堵塞 | 压差过高/再生失败 | 限扭 + 强制再生/服务 |
+  | 压差传感器故障 | plausibility 与模型比较 | 模型估算替代 + DTC |
+  | 再生失败 | 温度未达标/压差未下降 | 记录 DTC，重试 |
+  | 排温传感器故障 | 信号异常 | 模型温度 + 降级再生 |
+  | 后喷系统故障 | 喷油器/轨压异常 | 禁止再生 + 限扭 |
 
-  ## Deliverables
+  - OBD：监测再生频率、压差合理性、再生成功/失败，国六要求 DPF 相关 DTC 与 MIL 策略。
+  - 柴油稀释风险：频繁后喷导致机油稀释，需限制后喷量与频率。
 
+  ## 6. 验证方法
 
-  - Technical specification
+  - 台架：碳烟加载-压差曲线、再生效率、温度场与热冲击测试。
+  - 整车：城市/高速工况再生策略、低温/高原再生、灰分累积与背压。
+  - HIL：压差/排温传感器故障、再生失败注入，验证 DTC 与降级。
+  - 排放：国六 PN/PM 限值与耐久要求。
 
-  - Implementation (C/C++/Model)
+  ## 7. 典型参数区间（供设计参考）
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 捕集效率 | 95-99% | 质量/数量 |
+  | 碳烟加载上限 | 3-8 g/L | 再生触发 |
+  | 主动再生温度 | 550-650 ℃ | DPF 入口 |
+  | 被动再生温度 | 250-450 ℃ | NO2/OC |
+  | 再生温升速率 | 50-200 ℃/min | 热冲击约束 |
+  | 灰分积累速率 | 0.1-0.5 g/1000 km | 机油相关 |
+  | 载体孔密度 | 200-300 cpsi | 壁流式 |
+  | 排气背压上限 | 视机型，典型 < 50-100 kPa | 再生触发参考 |
+  ## 8. 实现与集成要点
+  - 压差采样：在排气脉动与流量变化下做低通滤波，压差传感器管路需防堵塞与冷凝，采样周期 10-100 ms。
+  - 碳烟模型：发动机原排碳烟率按转速/负荷/EGR/空燃比查表积分，定期用压差反算值校正模型偏移。
+  - 再生触发：碳烟量达阈值或压差超限时进入再生请求，需避开低负荷短途工况并确认油量/排温条件。
+  - 再生控制：后喷量与目标排温闭环，温升速率限制（典型 50-200 ℃/min），入口温度超过载体上限时中止。
+  - 再生终止：碳烟模型低于下限且压差下降到目标区间，或再生超时/温度失控时安全退出并记录原因。
+  - 灰分处理：灰分基线随里程抬高压差，需独立估算并在再生判定中扣除，避免无效再生。
+  - SCRF 协同：涂层 DPF 再生时 SCR 活性与 NH3 存储受影响，需同步调整尿素喷射与温度目标。
+  - 验收项：捕集效率、再生成功率 > 95%、背压、灰分基线、机油稀释量、国六 PN/PM 与 OBD。
+  - 标定数据交付：碳烟/灰分模型参数、再生触发阈值、目标温度与压差基线需按发动机与后处理配置分版本管理。
+  - 诊断数据交付：再生失败、压差/排温传感器故障、堵塞与后喷异常的 DTC 与限扭策略需形成矩阵。
+  - 台架与整车数据：加载-压差曲线、再生成功率、灰分基线、机油稀释与国六 PN/PM 结果需归档。
+  - 项目评审点：再生成功率、背压裕度、灰分寿命与 OBD 四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 再生温度须足够氧化碳烟但不超过载体耐温上限（热冲击/烧结）
+- 碳烟加载模型须覆盖全工况与老化边界，避免堵塞或过度再生
+- 灰分与碳烟需解耦，避免再生误触发
+- 再生失败须有诊断与限扭策略，满足国六 OBD
+- 后喷量需限制以防机油稀释
+- 压差/排温传感器故障须有模型降级路径
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- 发动机排放台架（碳烟加载与再生测试）
+- ETAS INCA / AVL CONCERTO（再生标定与数据采集）
+- dSPACE/NI HIL（OBD 故障注入）
+- MATLAB/Simulink（碳烟/灰分模型与再生控制建模）
+- 整车转鼓与 RDE 测试系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - exhaust
 - dpf
-- iso-26262
-- autosar
+- diesel
+- regeneration
+- soot-model
+- obd
+- china-6

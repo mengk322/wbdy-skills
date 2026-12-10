@@ -1,68 +1,107 @@
 name: torque-overlay-009
-version: 1.0.0
+version: 2.0.0
 category: steering
 domain: automotive
 subcategory: torque-overlay
-description: Expert skill in torque overlay focusing on steering domain applications.
+description: 转向扭矩叠加（Torque Overlay）接口与仲裁。覆盖 ADAS（LCC/LKA/AEB 规避）扭矩请求的安全接入、扭矩仲裁与优先级、限幅与斜率限制、驾驶员意图检测与让权、E2E Profile 4/SecOC 保护、超时降级，以及扭矩叠加相关的 ASIL-D 安全机制与失效处理。
 use_cases:
-- STEERING system development
-- Torque Overlay optimization
-- Production ECU implementation
+- ADAS 扭矩请求（LCC/LKA 纠偏、AEB 转向规避、自动泊车）经 CAN 安全接入 EPS
+- 扭矩仲裁与优先级设计（驾驶员 > 安全干预 > 舒适功能）
+- 扭矩限幅、斜率限制与平滑过渡，防止非预期转向
+- 驾驶员意图检测（手力矩/转角速率）与快速让权（handover）
+- 扭矩请求的 E2E Profile 4（Counter/CRC）+ SecOC 鉴权
+- 超时/失效/一致性故障的检测与降级策略
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（扭矩叠加接口 ASIL-D，非预期转向为安全目标）
+- ISO 21448 SOTIF（ADAS 误请求导致的非预期转向）
+- ISO 21434（SecOC 防止扭矩请求被篡改）
+- AUTOSAR Classic 4.4（E2E Profile 4、SecOC、Com/PduR、Dem/DTC、FiM）
+- AUTOSAR Adaptive（面向服务架构下的扭矩请求接口）
+instructions: |
+  ## 1. 功能定位
 
-  ## Core Competencies
+  扭矩叠加是 ADAS 与 EPS 的接口：ADAS 计算目标转向扭矩 T_req，EPS 将其叠加到驾驶员手力矩上驱动助力电机。这是"人机共驱"的关键接口，也是最危险的失效点——错误的扭矩请求直接导致非预期转向。
 
+  典型请求来源：
+  - LCC/LKA：车道居中/纠偏扭矩（持续、周期性更新）。
+  - AEB/紧急规避：碰撞避免转向扭矩（短时、高优先级）。
+  - 自动泊车（APA/RPA）：低速自动转向扭矩。
+  - 扭矩矢量/轨迹跟踪：底盘域控制器下发。
 
-  Expert in torque overlay for automotive steering systems.
+  ## 2. 仲裁与优先级
 
+  - 优先级：驾驶员手动转向 > 安全干预（AEB/规避）> ADAS 舒适功能（LCC/泊车）> 主动回正/阻尼。
+  - 驾驶员意图检测：当手力矩 > 阈值（典型 1-2 N·m）或方向盘角速度 > 阈值，判定驾驶员意图，立即抑制/退出扭矩叠加（让权，handover）。
+  - 多请求仲裁：同一时刻多个 ADAS 请求需仲裁（如 AEB 与 LCC 冲突时安全干预优先），通常由请求方携带 priority 字段，EPS 侧做最终仲裁。
+  - 状态协商：请求方需先激活（activate）再发扭矩，EPS 确认（acknowledge）后进入叠加状态，退出时去激活。
 
-  ## Approach
+  ## 3. 扭矩安全处理
 
+  ### 3.1 限幅与斜率限制
+  - 幅值限幅：T_req 限制在 ±T_max（随车速调整，高速更小），防止单次请求过大。
+  - 斜率限制（rate limit）：限制单位时间扭矩变化率（如 N·m/s），防止扭矩突变造成车辆突然转向。
+  - 平滑过渡：激活/退出时采用渐变（ramp），避免扭矩阶跃。
 
-  1. Analyze requirements against automotive standards
+  ### 3.2 一致性检查
+  - 与驾驶员手力矩、当前车速/曲率做 plausibility 检查（如高速下请求超大转角扭矩不合理）。
+  - 与车辆状态（横摆角速度、侧向加速度）交叉验证，检测请求与车辆动力学矛盾。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 通信安全（AUTOSAR）
 
-  3. Implement with safety and security considerations
+  ### 4.1 E2E Profile 4
+  - 扭矩请求信号使用 E2E Profile 4 保护：4-bit Counter + 8-bit CRC + Data ID。
+  - EPS 侧 E2E 校验失败（Counter 不连续/CRC 错误）→ 丢弃请求并进入降级。
 
-  4. Validate per ISO 26262 requirements
+  ### 4.2 SecOC 鉴权
+  - 安全相关扭矩请求使用 SecOC（Message Authentication Code + Freshness Value），防止重放与篡改（ISO 21434）。
+  - 密钥管理与 Freshness 同步需在设计时确定。
 
+  ### 4.3 超时监控
+  - 监控扭矩请求的接收周期，超时（典型 50-100 ms）未收到有效请求则退出叠加。
+  - Alive Counter / Deadline Supervision（Dem 监控对象）检测通信丢失。
 
-  ## Deliverables
+  ## 5. 失效处理与降级（ASIL-D）
 
+  | 故障 | 检测 | 处理 |
+  |---|---|---|
+  | E2E/SecOC 校验失败 | 校验 Counter/CRC/MAC | 丢弃请求，退出叠加，记录 DTC |
+  | 请求超时 | Alive Counter / Deadline | 退出叠加，保持驾驶员控制 |
+  | 请求值超范围 | 限幅/一致性检查 | 裁剪到安全值或拒绝 |
+  | 驾驶员接管 | 手力矩/角速度阈值 | 立即让权，退出叠加 |
+  | 通信总线故障 | BusOff/错误帧 | 退出叠加，整车协同降级 |
 
-  - Technical specification
+  - 安全状态：扭矩叠加退出后，EPS 回到纯驾驶员助力模式，保证转向可控。
+  - 故障记录：Dem/DTC 记录叠加失效原因，FiM 屏蔽相关 ADAS 功能。
 
-  - Implementation (C/C++/Model)
+  ## 6. 验证
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - SIL/HIL：注入 E2E 错误、SecOC 失败、超时、错误扭矩值、并发冲突请求，验证让权与降级。
+  - 故障注入测试：证明单点失效不导致非预期转向（ASIL-D 安全目标）。
+  - 实车：LCC 纠偏平顺性、AEB 规避扭矩响应、驾驶员接管时机、多请求冲突仲裁。
+  - 时序验证：扭矩请求延迟（典型 < 50 ms）、让权响应时间（典型 < 100 ms）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ASIL-D 安全目标：任何失效不得导致非预期转向
+- 仲裁：驾驶员始终可接管，让权响应 < 100 ms
+- 通信安全：E2E Profile 4 + SecOC 必需
+- 限幅/斜率限制：防止扭矩突变
+- 失效降级：通信/校验/超时故障须安全退出叠加
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- Vector CANoe（E2E/SecOC 测试、总线故障注入）
+- dSPACE/NI HIL（故障注入、时序验证）
+- MATLAB/Simulink（仲裁与扭矩处理建模）
+- Polyspace（静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - steering
 - torque-overlay
-- iso-26262
-- autosar
+- adas
+- e2e
+- secoc
+- asil-d
+- arbitration

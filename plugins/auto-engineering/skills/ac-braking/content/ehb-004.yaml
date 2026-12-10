@@ -1,68 +1,115 @@
 name: ehb-004
-version: 1.0.0
+version: 2.0.0
 category: braking
 domain: automotive
 subcategory: ehb
-description: Expert skill in ehb focusing on braking domain applications.
+description: EHB 电子液压制动系统（Electro-Hydraulic Braking）。覆盖以电机/泵/蓄能器为动力源的液压建压架构、踏板解耦与模拟器、常规/紧急/AEB 建压模式、冗余液压回路与备份电源、与 ABS/ESC 及再生制动的集成、ASIL-D 安全机制及系统级验证。
 use_cases:
-- BRAKING system development
-- Ehb optimization
-- Production ECU implementation
+- EHB 系统架构设计（电机-泵/蓄能器建压、液压调制单元、踏板解耦）
+- 建压控制策略：常规制动、快速建压（AEB）、保压与卸压
+- 踏板行程/力冗余传感与踏板模拟器特性标定
+- 与 ABS/ESC/EPB 及再生制动 Blending 的集成与仲裁
+- 冗余设计：双电源、双 MCU、备份液压回路与隔离阀
+- ASIL-D 安全机制：压力/电流监控、独立关断、安全状态与 FTTI
+- HIL 故障注入与整车制动效能/建压时间/失效降级验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，电液制动等效安全要求）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法）
+- ISO 26262:2018（EHB 功能安全，ASIL-D，FTTI 典型 10-20 ms）
+- ISO 21448:2022（SOTIF，压力控制异常导致非预期制动）
+- ISO 14229-1:2020（UDS 诊断，EHB 状态与故障码）
+- AUTOSAR Classic 4.4（E2E Profile 4、SecOC、Dem、FiM）
+instructions: |
+  ## 1. 系统架构
 
-  ## Core Competencies
+  EHB 用电子控制的液压动力源取代传统真空助力+主缸直连。核心为：电机驱动柱塞泵或高压蓄能器建压，经电磁比例阀调制各轮缸压力；踏板与轮缸解耦，踏板力由模拟器提供。
 
+  | 子系统 | 典型实现 | 关键指标 |
+  |---|---|---|
+  | 动力源 | BLDC 电机 + 柱塞泵 / 蓄能器 | 系统压力 15-20 MPa |
+  | 蓄能器 | 氮气隔膜式 | 容积 0.1-0.5 L，预充 5-8 MPa |
+  | 压力调制 | 进/出液电磁阀 + 压力传感器 | 压力精度 ±0.3 MPa |
+  | 踏板单元 | 行程/力双通道传感 + 模拟器 | 行程 0-120 mm |
+  | 控制器 | 双核锁步 MCU + 安全监控 | 控制周期 5-10 ms |
 
-  Expert in ehb for automotive braking systems.
+  ## 2. 工作模式
 
+  1. 常规制动：踏板请求映射为目标压力，电机/泵建压，比例阀调制到各轮缸。
+  2. 快速建压（AEB/紧急）：蓄能器瞬间释放 + 泵补压，0→10 MPa 典型 100-150 ms。
+  3. 保压/卸压：阀关闭保压；打开卸压回流。
+  4. 能量回收协同：电回收优先，EHB 维持低压待命，回收退出时补压。
 
-  ## Approach
+  ## 3. 冗余与安全架构
 
+  - 冗余动力：主蓄能器/泵 + 备份蓄能器或机械备份主缸，保证助力失效时仍可制动。
+  - 双电源：主 12V + 备份电源，掉电切换 < 5 ms。
+  - 双 MCU：主控制 MCU + 独立安全监控 MCU（压力/电流/通信监控）。
+  - 压力监控：主压力传感器 + 冗余压力传感器，指令-反馈一致性检查，偏差 > 10-15% → 降级。
+  - 通信：双 CAN FD + E2E Profile 4，ADAS 制动请求经 SecOC 鉴权。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数表（设计参考区间）
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 最大系统压力 | 15-20 MPa | 紧急制动 |
+  | 快速建压 0→10 MPa | 100-150 ms | AEB 场景 |
+  | 蓄能器预充压力 | 5-8 MPa | 氮气侧 |
+  | 压力控制精度 | ±0.3 MPa | 闭环 |
+  | 建压控制周期 | 5-10 ms | 实时 |
+  | 冗余电源切换 | < 5 ms | 不间断 |
+  | 安全监控周期 | 10-20 ms | ASIL-D |
+  | FTTI | 10-20 ms | 安全目标 |
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与降级
 
-  4. Validate per ISO 26262 requirements
+  - 泵/电机故障 → 切备份蓄能器/机械备份，维持有限次制动。
+  - 压力传感器故障 → 冗余传感器接管；双失效 → 安全关断 + 备份回路。
+  - 电源掉电 → 备份电源接管，保证一次安全停车。
+  - 通信/E2E/SecOC 错误 → 忽略外部制动请求，维持驾驶员制动优先；记录 DTC。
+  - 安全状态：危险故障 → 退出电液助力，保证基础制动，点亮警告灯。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - 台架：建压响应、蓄能器充放特性、比例阀压力精度、冗余切换时间。
+  - HIL：注入泵/传感器/电源/通信故障，验证降级路径、FTTI 与安全状态。
+  - 整车：常规与紧急制动距离、AEB 建压时间、失效后备份制动效能。
+  - 标准符合性：ISO 26262 ASIL-D（FMEDA、故障注入）、ECE R13-H / GB 21670 型式认证、ISO 21448 场景验证。
 
+  ## 7. 集成与标定流程
 
-  - Technical specification
+  EHB 作为独立制动系统，需完成动力源、调制与整车三级标定：
+  1. 蓄能器充放特性：预充压力 5-8 MPa，工作压力 15-20 MPa，充压时间与泄漏率；
+  2. 泵/电机控制：建压 0→10 MPa 100-150 ms，压力闭环精度 ±0.3 MPa；
+  3. 比例阀调制 Map：电流-压力特性、滞环补偿与阀响应 20-50 ms；
+  4. 冗余切换：主/备电源、主/备压力传感器切换时间 < 5 ms / < 20 ms；
+  5. 整车：AEB 建压时间、制动距离、失效后备份制动效能。
+  高压液压系统的密封件耐压 > 20 MPa，油液清洁度（NAS 等级）需严格控制以防阀卡滞。
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- ASIL-D：安全机制独立于主控制通道，覆盖单点与潜伏故障
+- 失效-安全/失效-可操作须定义并验证，基础制动始终可用
+- 实时性：建压环 5-10 ms、监控 10-20 ms、电源切换 < 5 ms
+- 高压液压系统密封与材料耐压要求高（> 20 MPa）
+- 网络安全：ADAS 制动请求 SecOC 鉴权、E2E 保护
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（建压控制与液压系统建模）
+- Vector CANoe/CANalyzer（E2E/SecOC 与诊断测试）
+- dSPACE/NI HIL（电源/泵/传感器/通信故障注入）
+- ETAS INCA（压力与建压参数标定）
+- AMESim（液压系统仿真）
+- AUTOSAR 工具链（SWC/RTE、E2E、SecOC、Dem 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - braking
 - ehb
+- electro-hydraulic
+- accumulator
+- redundancy
+- asil-d
 - iso-26262
-- autosar

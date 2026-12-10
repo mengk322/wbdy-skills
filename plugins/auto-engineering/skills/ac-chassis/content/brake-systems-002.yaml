@@ -1,68 +1,114 @@
 name: brake-systems-002
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: brake-systems
-description: Expert skill in brake systems focusing on chassis domain applications.
+description: 汽车制动系统总成与部件工程。覆盖液压/气压制动回路、制动主缸与助力器（真空/电动）、盘式与鼓式制动器、制动盘/摩擦片材料与热衰退、制动液与管路、踏板特性、制动效能与热/水衰退恢复，以及制动系统匹配计算与型式认证。
 use_cases:
-- CHASSIS system development
-- Brake Systems optimization
-- Production ECU implementation
+- 制动系统构型选型：液压 X 型/H 型回路、制动主缸缸径与助力器匹配
+- 盘式/鼓式制动器选型与制动效能计算（制动力矩、制动距离）
+- 制动盘（通风盘/打孔盘）与摩擦片材料选型及热衰退（Fade）与恢复评估
+- 制动助力器（真空助力器 / iBooster 电动助力）特性与踏板力-减速度标定
+- 制动液（DOT3/DOT4/DOT5.1）、管路与密封件选型及气阻（Vapor Lock）防范
+- 制动距离、踏板行程、制动力分配与 ECE R13-H / GB 21670 型式认证
+- 制动噪声（ squeal/抖动 DTV）、磨损与耐久性（盐雾/热循环）问题诊断
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（M1/N1 类车辆制动装置型式认证）
+- GB 21670-2008（乘用车制动系统技术要求及试验方法）
+- FMVSS 126（美国电子稳定控制系统与制动性能要求）
+- ISO 26262:2018（制动相关电控功能安全）
+- SAE J866（摩擦片摩擦系数标识）/ SAE J431（制动盘材料）
+- ISO 14229-1:2020（UDS 制动系统诊断）
+instructions: |
+  ## 1. 制动系统组成
 
-  ## Core Competencies
+  典型乘用车液压制动系统：制动踏板 → 助力器 → 制动主缸 → 制动管路 → 各车轮制动器（盘式/鼓式），并由 ABS/ESC 液压控制单元（HCU）进行压力调制。
 
+  | 部件 | 典型形式 | 关键参数 |
+  |---|---|---|
+  | 制动主缸 | 双回路串联式 | 缸径 20-25 mm，行程 30-40 mm |
+  | 真空助力器 | 单/双膜片 | 助力比 4-10，伺服直径 200-280 mm |
+  | 前制动器 | 通风盘式 | 盘径 280-380 mm，厚 22-32 mm |
+  | 后制动器 | 盘式/鼓式 | 盘径 260-330 mm / 鼓径 180-250 mm |
+  | 制动管路 | 双回路 X/H 型 | 压力 < 15-20 MPa |
+  | 制动液 | DOT4（主流） | 干沸点 ≥ 230°C，湿沸点 ≥ 155°C |
 
-  Expert in brake systems for automotive chassis systems.
+  ## 2. 制动力与制动距离计算
 
+  单轮制动力 F = 2·μ·N_pad / ...，工程上按整车减速度需求反推：F_total = m·a_dec。100-0 km/h 制动距离 s ≈ v²/(2·a) + 响应时间距离（0.1-0.3 s）。
 
-  ## Approach
+  - 常规乘用车最大减速度 0.9-1.1g（高附路面），对应 100-0 km/h 制动距离约 36-45 m。
+  - 踏板力-减速度：踏板力 30-100 N 对应减速度 0.2-0.8g；踏板行程 80-150 mm。
+  - 制动力矩分配需匹配 I 曲线并防止后轮先抱死（见制动力分配单元）。
 
+  ## 3. 关键部件设计要点
 
-  1. Analyze requirements against automotive standards
+  - 制动盘：通风盘散热优于实心盘；材料多为灰铸铁（HT250），高碳硅；打孔/划线改善排水与除气但降低强度。
+  - 摩擦片：半金属/陶瓷/低金属配方，摩擦系数 μ 0.3-0.5；需平衡制动效能、噪声、磨损与对盘友好性。
+  - 助力器：真空助力依赖发动机进气歧管真空度（汽油机 40-70 kPa），电动车需电动真空泵或电动助力器（iBooster）。
+  - 制动液：DOT3（醇醚基）、DOT4（酯基，高温性能好）、DOT5.1（低粘度，ABS 响应好）；吸湿导致沸点下降需定期更换。
 
-  2. Design solution following AUTOSAR patterns
+  ## 4. 关键参数表（设计参考区间）
 
-  3. Implement with safety and security considerations
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 主缸缸径 | 20-25 mm | 影响踏板力与行程 |
+  | 前通风盘直径 | 280-380 mm | 中大型车取大值 |
+  | 摩擦片 μ | 0.3-0.5 | 温度相关 |
+  | 最大系统压力 | 15-20 MPa | 紧急制动 |
+  | 制动距离(100-0) | 36-45 m | 高附路面 |
+  | 制动液干/湿沸点 | ≥230 / ≥155 °C | DOT4 |
+  | 热衰退后效能恢复 | > 80% | 多次重刹后 |
 
-  4. Validate per ISO 26262 requirements
+  ## 5. 失效模式与热管理
 
+  - 热衰退（Fade）：连续制动盘温升 > 500-700°C，摩擦系数下降，需通风盘/导风/材料优化。
+  - 气阻（Vapor Lock）：制动液沸腾产生气泡，踏板变软，需高沸点制动液与隔热。
+  - 制动抖动（DTV）：盘厚差（DTV > 0.02-0.05 mm）引起踏板/方向盘抖动。
+  - 泄漏与失效：双回路设计保证单一回路失效仍保留部分制动力；制动液面低报警。
 
-  ## Deliverables
+  ## 6. 验证方法
 
+  - 台架：制动器惯性台架（AMESI 等）测制动力矩、热衰退与恢复、磨损率。
+  - 整车：100-0 km/h 冷/热制动距离、20 次重刹衰退试验、涉水恢复、坡道驻车。
+  - 材料：盐雾腐蚀、热循环、摩擦片剪切强度。
+  - 标准符合性：ECE R13-H / GB 21670 型式认证、FMVSS 126（ESC 相关）。
 
-  - Technical specification
+  ## 7. 匹配计算与选型流程
 
-  - Implementation (C/C++/Model)
+  制动系统匹配按"整车参数 → 减速度目标 → 制动力矩 → 部件选型"链条进行：
+  1. 由整备质量、满载质量与轴距/质心高计算理想前后制动力；
+  2. 由目标减速度（0.9-1.1g）确定总制动力矩，分配到前后制动器；
+  3. 选定制动盘直径与有效半径、摩擦片 μ、主缸缸径与助力比，校核踏板力 ≤ 200 N；
+  4. 热容量校核：单次紧急制动盘温升 ΔT 与连续制动热衰退（< 700°C）；
+  5. 法规符合性：按 ECE R13-H / GB 21670 做 0 型/I 型/II 型试验验证。
+  NVH 匹配：制动尖叫（1-10 kHz）与抖动（DTV > 0.02-0.05 mm）需通过摩擦片配方、消音片与盘跳动控制。
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 双回路冗余：任一回路失效仍需满足法规最低制动效能
+- 制动距离须满足 ECE R13-H / GB 21670 限值
+- 热衰退与水衰退后须具备可接受的效能恢复
+- 材料与摩擦副需兼顾效能、噪声、磨损与成本
+- 制动液与密封件相容性，防止气阻与泄漏
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（制动力与制动距离仿真、匹配计算）
+- 制动器惯性台架（制动力矩/热衰退/磨损测试）
+- Vector CANoe/CANalyzer（制动 ECU 诊断与总线仿真）
+- ETAS INCA（踏板特性与助力标定）
+- Polyspace/Klocwork（电控软件静态分析）
+- 整车制动测试系统（第五轮仪/惯性导航测制动距离）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
-- brake-systems
-- iso-26262
-- autosar
+- brake-system
+- hydraulics
+- disc-brake
+- friction-material
+- fade
+- regulations

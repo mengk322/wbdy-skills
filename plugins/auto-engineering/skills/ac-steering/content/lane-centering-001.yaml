@@ -1,68 +1,107 @@
 name: lane-centering-001
-version: 1.0.0
+version: 2.0.0
 category: steering
 domain: automotive
 subcategory: lane-centering
-description: Expert skill in lane centering focusing on steering domain applications.
+description: 车道居中辅助（LCC/LKA）横向控制。覆盖车道线感知与视觉/地图融合、LQR/纯追踪/MPC 横向控制算法、扭矩叠加接口、驾驶员监控（HOD/视线）、接管与降级策略、SOTIF 场景（车道线缺失/施工/曲率突变）与 ISO 26262/21448 要求。
 use_cases:
-- STEERING system development
-- Lane Centering optimization
-- Production ECU implementation
+- 车道中线跟踪控制（LKA 保持 / LCC 居中）与横向误差/航向角误差综合
+- 感知层车道线检测、透视变换与车道模型（多项式/回旋曲线）拟合
+- 横向控制器设计：纯追踪、Stanley、LQR、MPC 的选型与参数整定
+- 通过扭矩叠加接口向 EPS 下发转向扭矩请求（限幅/斜率限制/仲裁）
+- 驾驶员状态监控（Hands-on Detection、视线追踪）与接管请求（TOR）策略
+- SOTIF 触发条件处理：车道线丢失、施工区、急弯、恶劣天气、传感器遮挡
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（LCC 功能安全，典型 ASIL-B(D)，与 EPS 接口 ASIL-D）
+- ISO 21448:2022 SOTIF（感知局限导致的预期功能安全，如车道线误检）
+- ISO 15622:2018（自适应巡航控制 ACC，横向控制协同）
+- ISO 17361（车道偏离报警 LDW）
+- AUTOSAR Classic/Adaptive（E2E Profile 4、SecOC、Dem/DTC）
+- UNECE R79 / R152（转向与 AEBS 法规协同）
+instructions: |
+  ## 1. 功能边界与系统组成
 
-  ## Core Competencies
+  车道居中 = 感知（摄像头/雷达 + 地图）→ 车道模型 → 横向控制器 → 扭矩请求 → EPS 执行 → 驾驶员监控闭环。
 
+  - LKA（车道保持辅助）：仅在偏离时纠偏，允许压线行驶，扭矩介入较小。
+  - LCC（车道居中控制）：持续把车辆维持在车道中线，扭矩介入更强，接管要求更高。
+  - 运行设计域（ODD）：高速公路/城市快速路，车道线清晰，车速通常在 0-130 km/h（各 OEM 定义不同）。
 
-  Expert in lane centering for automotive steering systems.
+  ## 2. 感知与车道模型
 
+  - 视觉感知：前视摄像头检测左右车道线，输出多项式系数（横向偏移 c0、航向角 c1、曲率 c2、曲率变化率 c3），坐标系通常为车体坐标，最近点距离 5-15 m。
+  - 透视变换与标定：需相机内参/外参标定，俯仰角误差会系统性偏移横向距离估计。
+  - 融合：视觉 + 高精地图 + IMU，地图提供曲率先验与车道数，视觉提供实时偏移。
+  - 置信度：每条车道线输出置信度，低于阈值（如遮挡、雨水反光）触发降级。
 
-  ## Approach
+  ## 3. 横向控制算法
 
+  ### 3.1 纯追踪（Pure Pursuit）
+  - 在前视距离 Ld 处取预瞄点，计算曲率 κ = 2·sin(α)/Ld，α 为航向误差。
+  - Ld 随车速自适应（Ld = Ld0 + k·v），高速前视更远以提升稳定性。
+  - 优点实现简单，缺点高速大曲率跟踪精度有限。
 
-  1. Analyze requirements against automotive standards
+  ### 3.2 Stanley 控制
+  - 航向误差 + 横向误差交叉跟踪：δ = θ_e + arctan(k·e_ct / (v + k_soft))。
+  - 低速表现好，高速需抑制横向误差增益防抖。
 
-  2. Design solution following AUTOSAR patterns
+  ### 3.3 LQR / MPC
+  - 状态 x = [e_ct, e_ψ, e_ct_dot, e_ψ_dot]（横向误差、航向误差及其导数），基于单车模型离散化。
+  - LQR：求解 Riccati 方程得到反馈增益 K，u = -Kx，权重 Q/R 决定跟踪精度与控制能量。
+  - MPC：滚动优化，显式处理约束（曲率、扭矩限幅、执行器延迟），适合大曲率与约束场景，但计算量大。
 
-  3. Implement with safety and security considerations
+  ## 4. 扭矩叠加接口（与 EPS 的交互）
 
-  4. Validate per ISO 26262 requirements
+  - LCC 控制器输出目标转向扭矩 T_req，经 CAN 发给 EPS，EPS 做仲裁后叠加到驾驶员手力矩。
+  - 限幅：单次扭矩增量与总扭矩均需限幅（典型数 N·m 量级，随车速调整）。
+  - 斜率限制（rate limit）：防止扭矩突变造成非预期转向。
+  - 仲裁优先级：驾驶员手力矩 > 安全干预（如 AEB 规避）> LCC 请求；检测到驾驶员转向意图时立即让权。
+  - 通信安全：扭矩请求需 E2E Profile 4（Counter + CRC）与 SecOC 鉴权，超时（典型 100 ms）未收到有效报文则退出。
 
+  ## 5. 驾驶员监控与接管
 
-  ## Deliverables
+  - Hands-on Detection（HOD）：电容式方向盘传感器判断手是否握持，LCC 通常要求手握（L2 级）或允许短暂脱手（L2+，需视线监控）。
+  - 视线/注意力监控：摄像头监测驾驶员视线与头部姿态，脱手且视线偏离时触发接管请求（TOR），分级声光报警，超时未接管则受控减速停车。
+  - 接管判据：驾驶员施加超过阈值的手力矩或转动方向盘，立即退出 LCC 并让权。
 
+  ## 6. SOTIF 与失效处理（ISO 21448）
 
-  - Technical specification
+  触发条件（Triggering Conditions）与危害：
+  - 车道线缺失/磨损/被积雪覆盖 → 车道模型置信度低 → 退出或降级到 LKA。
+  - 施工区/新旧车道线并存 → 错误的车道目标 → 需地图与视觉一致性校验。
+  - 急弯/曲率突变 → 控制器超调 → 前视距离与曲率前馈适配。
+  - 恶劣天气（雨/雾/逆光）→ 感知退化 → 置信度门控与安全降级。
+  - 传感器遮挡/污染 → 检出失效 → 报警并退出。
 
-  - Implementation (C/C++/Model)
+  ## 7. 验证与标定
 
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 仿真：MIL/SIL 验证控制算法，场景覆盖直道/弯道/匝道/车道变更。
+  - HIL：注入车道线跳动、E2E 错误、扭矩请求超时、驾驶员接管，验证降级与扭矩让权。
+  - 实车：封闭场地 + 公开道路，评价横向误差（RMS < 0.2-0.3 m 典型）、航向误差、乘坐舒适性（横向加速度与 jerk）。
+  - SOTIF：触发条件覆盖率分析、未知不安全场景挖掘（场景库 + 数据驱动）。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 功能安全：与 EPS 接口达 ASIL-D，LCC 本体典型 ASIL-B(D)
+- SOTIF：感知局限需有置信度门控与安全降级，避免误检导致非预期转向
+- 实时性：控制周期典型 20-50 ms，扭矩请求超时检测 < 100 ms
+- 扭矩接口：限幅 + 斜率限制 + 仲裁，驾驶员始终可接管
+- 网络安全：扭矩请求 E2E + SecOC 保护
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（控制算法建模）
+- CarSim/PreScan（场景仿真）
+- Vector CANoe（总线仿真、E2E/SecOC 测试）
+- dSPACE/NI HIL（故障注入）
+- Polyspace（静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - steering
 - lane-centering
-- iso-26262
-- autosar
+- lcc
+- lka
+- sotif
+- control

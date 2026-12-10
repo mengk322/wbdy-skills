@@ -1,68 +1,86 @@
 name: geofencing-009
-version: 1.0.0
+version: 2.0.0
 category: security-systems
 domain: automotive
 subcategory: geofencing
-description: Expert skill in geofencing focusing on security-systems domain applications.
+description: 地理围栏技术。覆盖基于 GNSS/蜂窝的虚拟边界定义（圆形/多边形）、进出事件检测、迟滞与驻留时间过滤、以及网联车辆的位置监控（车队/租赁/防盗）与隐私合规。
 use_cases:
-- SECURITY-SYSTEMS system development
-- Geofencing optimization
-- Production ECU implementation
+- 地理围栏形状（圆形/多边形）与坐标系定义
+- 进出事件检测（点-多边形包含/距离阈值）与迟滞
+- GNSS 漂移与驻留时间（Dwell Time）过滤防抖
+- 车队/租赁/防盗场景的围栏规则与告警
+- 蜂窝辅助定位（弱 GNSS 区域）与融合
+- 位置隐私保护（授权/最小化/留存）合规
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO/SAE 21434:2021（位置数据通信安全）
+- UNECE R155（CSMS 网络安全法规）
+- ISO 27001（信息安全管理，后端）
+- GDPR / 个人信息保护法（位置隐私合规）
+- 3GPP TS 23.501（蜂窝定位支持）
+- NMEA 0183（GNSS 位置接口）
+instructions: |
+  ## 1. 系统组成
 
-  ## Core Competencies
+  地理围栏由车载定位（GNSS/蜂窝）、围栏规则（云端/本地）、事件检测引擎与通知/执行（告警/限速/禁用）组成。
 
+  | 要素 | 典型参数 | 说明 |
+  |---|---|---|
+  | 定位源 | GNSS + 蜂窝 + 惯导 | 融合 |
+  | 围栏形状 | 圆（半径 0.1-10 km）/多边形 | 云端下发 |
+  | 位置更新 | 1-60 s（按需） | 功耗权衡 |
+  | 迟滞带 | 10-100 m | 防抖 |
+  | 驻留时间 | 数秒-数分钟 | 过滤瞬时穿越 |
 
-  Expert in geofencing for automotive security-systems systems.
+  ## 2. 事件检测
 
+  - 点-圆：车辆位置到圆心距离与半径比较，进出穿越触发事件；加迟滞带（进入用 r-h，离开用 r+h）防止边界抖动反复触发。
+  - 点-多边形：射线法（Ray Casting）判断点是否在多边形内；计算量大时先做包围盒筛选。
+  - 驻留时间过滤：进出状态需持续一定时间（如 > 10 s）才确认事件，过滤 GNSS 漂移导致的误触发。
+  - 速度/方向辅助：结合车速与航向预测，提前/准确判定围栏穿越。
 
-  ## Approach
+  ## 3. 应用与执行
 
+  - 车队管理：车辆驶出指定区域告警；租赁车越界提醒/限速。
+  - 防盗：车辆被盗驶离围栏，触发远程告警/追踪/断电（需法规授权）。
+  - 地理围栏限速：进入学校/居民区自动限速（结合地图/法规）。
+  - 执行动作：告警推送（云端）、HMI 提示、或联动整车控制（限速/禁用，须安全与法规论证）。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 安全与隐私
 
-  2. Design solution following AUTOSAR patterns
+  - 位置数据通信须鉴权加密（ISO/SAE 21434, R155），防伪造位置（Spoofing）绕过围栏。
+  - 隐私保护：位置采集/留存需用户授权与最小化（GDPR/个人信息保护法），匿名化与访问控制。
+  - 围栏规则来自云端须鉴权（防恶意下发禁用车辆）；本地缓存规则防无网失效。
+  - 失效：GNSS 失锁时降低置信度，不误触发控制动作。
 
-  3. Implement with safety and security considerations
+  ## 5. 验证
 
-  4. Validate per ISO 26262 requirements
-
-
-  ## Deliverables
-
-
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  - 事件检测正确性（仿真轨迹 + 实车路测）：进出/边界抖动/漂移场景。
+  - 定位融合与弱网测试（城市/隧道）验证围栏可靠性。
+  - 安全测试：伪造位置/恶意围栏规则防护；隐私合规审查。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 围栏事件检测须加迟滞与驻留时间过滤，防 GNSS 漂移误触发
+- 位置数据通信与围栏规则须鉴权加密（ISO/SAE 21434, R155）
+- 须符合位置隐私法规（授权/最小化/留存）
+- GNSS 失锁时须降低置信度，不误触发控制动作
+- 须通过仿真与实车路测验证事件检测正确性
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- GNSS 模拟器（位置轨迹注入测试）
+- 车队/围栏后台平台（规则管理与告警测试）
+- Vector CANoe（车载定位通信与诊断）
+- 网络安全渗透测试工具（位置伪造）
+- 实车路测与定位真值系统
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - security-systems
 - geofencing
-- iso-26262
-- autosar
+- gnss
+- location-privacy
+- fleet
+- anti-theft
+- event-detection

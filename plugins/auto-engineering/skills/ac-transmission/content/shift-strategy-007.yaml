@@ -1,68 +1,124 @@
 name: shift-strategy-007
-version: 1.0.0
+version: 2.0.0
 category: transmission
 domain: automotive
 subcategory: shift-strategy
-description: Expert skill in shift strategy focusing on transmission domain applications.
+description: 自动变速器换挡规律与决策策略。覆盖换挡 MAP 生成、动力性/经济性/排放多目标优化、驾驶模式与自适应学习、kickdown 与坡道/弯道/拖挂特殊策略，以及预测性换挡。
 use_cases:
-- TRANSMISSION system development
-- Shift Strategy optimization
-- Production ECU implementation
+- 基于车速-油门（或扭矩请求）的升降挡 MAP 生成与标定
+- 动力性/经济性/换挡频率多目标换挡优化（含 BSFC MAP）
+- 驾驶模式（经济/舒适/运动/手动）换挡规律差异化标定
+- Kickdown、坡道、弯道、拖挂与高原等特殊工况换挡策略
+- 驾驶员风格自适应学习与换挡规律在线调整
+- 基于导航地形/限速/前车信息的预测性换挡
+- 换挡规律对排放（NOx/PN）与催化器温度的影响评估
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ISO 26262:2018（换挡决策相关安全目标 ASIL-B/C）
+- ISO 21448:2022（SOTIF，非预期换挡与动力变化）
+- GB 18352.6:2016（国六排放与油耗测试要求）
+- ISO 14229-1:2020（UDS 诊断服务）
+- AUTOSAR Classic 4.4（SWC/RTE、E2E 保护）
+- SAE J1939-21（商用车挡位/扭矩报文）
+instructions: |
+  ## 1. 换挡规律基础
 
-  ## Core Competencies
+  - 基本输入：车速 v、加速踏板开度（或需求扭矩 T_req）、驾驶模式、挡位、坡度、油温。
+  - 升挡线：随油门开度增大向高车速移动（延迟升挡以保持动力）；降挡线低于升挡线形成滞回（典型 5-15 km/h），防止频繁换挡。
+  - 换挡 MAP 由整车动力学与发动机/电机外特性 + BSFC MAP 联合生成，再做主观标定。
 
+  | 工况 | 换挡倾向 | 目标 |
+  |---|---|---|
+  | 小油门巡航 | 早升挡、低转速 | 经济性 |
+  | 大油门加速 | 延迟升挡、拉高转速 | 动力性 |
+  | 下坡/滑行 | 提前升挡/空挡滑行（视法规） | 节油 |
+  | 上坡/拖挂 | 延迟升挡、保持低挡 | 动力储备 |
+  | 低温 | 延迟升挡、提高转速 | 快速暖机 |
 
-  Expert in shift strategy for automotive transmission systems.
+  ## 2. 多目标优化
 
+  - 目标函数：J = w1·fuel + w2·shift_time + w3·emissions + w4·driveability，权重按驾驶模式调整。
+  - 经济性：选择使发动机工作点接近 BSFC 最低区的挡位；DCT/AT 需考虑变矩器锁止与泵损。
+  - 排放：低转速大负荷易生成 NOx/PM，策略需与 EGR/SCR 温度窗口协同，避免频繁换挡导致催化器温度波动。
+  - 换挡频率约束：单位时间换挡次数上限（典型 < 5-10 次/min），避免"换挡振荡"。
 
-  ## Approach
+  ## 3. 特殊策略
 
+  - Kickdown：油门 > 80-90% 且快速踩下，连降 1-3 挡（取决于车速），降挡补油同步转速。
+  - 坡道：通过坡度估算（加速度与扭矩反推或 GPS/传感器）调整换挡点，上坡延迟升挡，下坡利用发动机制动。
+  - 弯道：结合方向盘转角/横摆角速度，弯中避免换挡（防止扭矩扰动影响稳定性），出弯后再升挡。
+  - 拖挂/高海拔：提高换挡转速阈值，保证后备功率；高海拔自然吸气功率下降需额外降挡。
+  - 雪地/泥地：从 2 挡起步、限制低挡扭矩、延迟升挡。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 自适应与预测
 
-  2. Design solution following AUTOSAR patterns
+  - 驾驶员风格学习：统计油门变化率、平均转速、制动频率，分为经济/正常/运动三类，动态调整换挡 MAP 偏移（典型 ± 5-15 km/h）。
+  - 预测性换挡：利用导航坡度/限速与前车距离，提前选择挡位（如上坡前降挡、下坡前升挡），结合 ACC 与能量管理。
+  - 机器学习方法：离线训练策略，车载部署需满足实时性与功能安全约束（限制输出范围 + 安全监控）。
 
-  3. Implement with safety and security considerations
+  ## 5. 失效与安全
 
-  4. Validate per ISO 26262 requirements
+  - 换挡决策异常（频繁换挡/非预期降挡）→ 监控通道检测并回退到基础 MAP。
+  - 传感器（车速/油门/坡度）故障 → 默认值 + 保守换挡规律。
+  - ISO 26262：非预期换挡导致动力突变 ASIL-B/C，FTTI 典型 200-500 ms；策略输出需限定在安全挡位范围。
+  - 自适应学习结果需有上下限，避免学习到危险策略。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - 仿真：前向仿真（车速-挡位-油耗）评估策略在 WLTC/CLTC 工况的油耗与换挡次数。
+  - HIL：注入油门/车速/坡度异常，验证策略回退与安全挡位限制。
+  - 整车：不同驾驶模式、坡道/弯道/拖挂/高原的换挡行为与主观评价。
+  - 标定工具：INCA/CANape 在线调整 MAP、滞回与权重。
 
+  ## 7. 典型参数区间（供设计参考）
 
-  - Technical specification
-
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 升/降挡滞回 | 5-15 km/h | 防频繁换挡 |
+  | 换挡频率上限 | 5-10 次/min | 驾驶性 |
+  | Kickdown 阈值 | 油门 80-90% | 快速踩下 |
+  | 连降挡数 | 1-3 挡 | 视车速 |
+  | 自适应 MAP 偏移 | ± 5-15 km/h | 驾驶风格 |
+  | 决策周期 | 50-200 ms | 策略层 |
+  | 预测时域 | 5-30 s | 导航信息 |
+  | FTTI | 200-500 ms | ASIL-B/C |
+  ## 8. 实现与集成要点
+  - 策略任务：基础换挡 MAP 查询与滞回判断每 50-100 ms 执行；自适应学习与预测输入更新按 1-10 s 周期。
+  - MAP 数据结构：升挡/降挡二维表按驾驶模式分套存储，坡道/拖挂/低温等修正量以偏移量叠加，便于标定。
+  - 滞回实现：升挡线与降挡线分离，且加入最小驻留时间（典型 1-3 s），避免相邻挡位反复切换。
+  - 驾驶员意图识别：踏板开度变化率、制动频率与转向输入联合判断运动/经济倾向，输出 MAP 偏移量。
+  - 预测信息融合：导航坡度/限速/弯道与雷达前车距离融合，生成预瞄速度序列用于预测性换挡。
+  - 安全约束：策略输出经挡位范围与换挡频率滤波器裁剪，异常时回退到基础 MAP 并禁用学习。
+  - 排放协同：换挡导致的发动机瞬态与后处理温度波动需评估，必要时延迟换挡以保持催化器温度。
+  - 验收项：WLTC/CLTC 油耗、换挡次数、主观驾驶性、坡道/弯道/拖挂场景、策略回退行为。
+  - 标定数据交付：升/降挡 MAP、滞回与驻留时间、kickdown 阈值、特殊模式修正量与权重需按车型分版本管理。
+  - 诊断数据交付：策略输出越界、频繁换挡、预测信息缺失的降级路径与监控判据需形成规范。
+  - 台架与整车数据：油耗/电耗、换挡次数、坡道/弯道/拖挂/高原行为与主观评价结果需归档。
+  - 项目评审点：油耗收益、换挡频率、驾驶性与策略安全约束四项需在量产放行前签署。
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 换挡决策须限定在安全挡位范围，异常时回退基础 MAP
+- 换挡频率与冲击度须满足驾驶性约束
+- 换挡策略须与排放/后处理温度窗口协同
+- 自适应学习结果需有上下限并可监控
+- 决策周期硬实时 50-200 ms，计算复杂度受 ECU 资源约束
+- 预测性策略依赖外部信息，信息缺失时须降级到基础策略
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（换挡策略建模与前向仿真）
+- dSPACE/NI HIL（策略回退与安全验证）
+- ETAS INCA / Vector CANape（换挡 MAP 在线标定）
+- Vector CANoe/CANalyzer（TCU 通信与诊断）
+- Polyspace/Klocwork（安全代码静态分析）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - transmission
 - shift-strategy
+- shift-map
+- adaptive-learning
+- predictive-shift
+- driveability
 - iso-26262
-- autosar

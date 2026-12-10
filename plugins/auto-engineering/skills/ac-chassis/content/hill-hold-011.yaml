@@ -1,68 +1,113 @@
 name: hill-hold-011
-version: 1.0.0
+version: 2.0.0
 category: chassis
 domain: automotive
 subcategory: hill-hold
-description: Expert skill in hill hold focusing on chassis domain applications.
+description: 坡道辅助控制（Hill Hold Control / HHC）。覆盖基于 ESC 液压单元与坡度传感器的坡道起步保持与自动释放、上坡后退抑制与下坡前窜抑制、松刹到起步的扭矩接管时机、手动挡/自动挡/新能源车型差异化策略，以及溜车检测与功能安全降级。
 use_cases:
-- CHASSIS system development
-- Hill Hold optimization
-- Production ECU implementation
+- 上坡起步时松刹后短暂保持轮缸压力，抑制车辆后退（Roll-back < 30 mm）
+- 下坡起步防止前窜，保持与释放时机标定
+- 基于坡度传感器/IMU 的坡度估计与保持压力计算
+- 手动挡（离合器结合点）与自动挡（蠕行扭矩）差异化释放策略
+- 新能源车型电驱扭矩响应时间与松刹交接标定
+- 溜车/前窜检测与补压、驾驶员踩油门/离合的接管仲裁
+- HIL 与整车 ±10%/±20% 坡道试验验证
 automotive_standards:
-- ISO 26262
-- ASPICE Level 3
-- AUTOSAR 4.4
-- ISO 21434
-instructions: '
+- ECE R13-H:2015（制动型式认证，坡道起步相关）
+- GB 21670-2008（乘用车制动系统技术要求）
+- ISO 26262:2018（坡道辅助功能安全，ASIL-B/C，防溜车目标）
+- ISO 21448:2022（SOTIF，坡度误判导致非预期释放/保持）
+- ISO 14229-1:2020（UDS 诊断，HHC 状态与故障）
+- AUTOSAR Classic 4.4（SWC/RTE、Dem/DTC、FiM 降级）
+instructions: |
+  ## 1. 功能原理
 
-  ## Core Competencies
+  坡道辅助（HHC）利用 ESC 的液压控制单元在驾驶员松开制动踏板后短暂保持轮缸压力（典型 1-3 s），使车辆在坡道上静止，待驱动力建立后再平滑释放，避免后退或前窜。
 
+  - 触发条件：车辆静止或接近静止（v < 2-3 km/h）、挡位在 D/R 或 1 挡、制动踏板被踩下、坡度超过门限（|grade| > 2-3%）。
+  - 保持压力：按 m·g·sin(θ) 折算或直接取松刹瞬间的轮缸压力，典型 1-5 MPa。
+  - 释放条件：检测到驱动力足以克服坡道阻力（油门开度 > 8-15%，或电机扭矩 > 阈值，或离合结合点），随时间/扭矩逐渐卸压。
 
-  Expert in hill hold for automotive chassis systems.
+  ## 2. 系统架构与信号
 
+  | 输入 | 来源 | 用途 |
+  |---|---|---|
+  | 坡度 / 纵向加速度 | IMU 或纵向加速度传感器 | 坡度估计、保持压力 |
+  | 轮速 / 车速 | 轮速传感器 | 静止判定、溜车检测 |
+  | 制动主缸压力 | 压力传感器 | 保持目标压力 |
+  | 油门开度 / 扭矩 | EMS / VCU（CAN） | 释放条件、扭矩前馈 |
+  | 挡位 / 离合 | TCU / 离合开关 | 挡位许可、手动挡结合点 |
 
-  ## Approach
+  ## 3. 控制策略
 
+  1. 进入：满足触发条件 → 记录松刹时压力作为保持压力基准，进入保持阶段。
+  - 上坡：保持压力需覆盖坡道下滑力，防止后退；释放时机略早于驱动力完全建立，配合扭矩前馈使交接平顺。
+  - 下坡：保持压力抑制前窜，释放更谨慎，避免松刹瞬间加速。
+  2. 交接：采用压力斜坡释放（典型 0.5-1.5 s）叠加扭矩前馈 T_ff = m·g·sin(θ)·R/i，减小冲击（jerk < 3-5 m/s³）。
+  3. 超时：保持时间上限 2-3 s，超时自动释放以防长期拖刹与阀发热；超时后若驾驶员仍未起步则退出并提示。
+  - 手动挡：结合离合器结合点信号（离合踏板行程/转速）决定释放时机。
+  - 自动挡/新能源：依据蠕行扭矩或电机扭矩建立判断释放，电驱响应快（< 100 ms）需前馈配合。
 
-  1. Analyze requirements against automotive standards
+  ## 4. 关键参数表（设计参考区间）
 
-  2. Design solution following AUTOSAR patterns
+  | 参数 | 典型值 | 说明 |
+  |---|---|---|
+  | 触发坡度门限 | 2-3% | 低于此值不激活 |
+  | 保持压力 | 1-5 MPa | 随坡度自适应 |
+  | 保持时间上限 | 2-3 s | 超时自动释放 |
+  | 释放油门开度阈值 | 8-15% | 或扭矩阈值 |
+  | 溜车检测轮速阈值 | 0.3-0.5 km/h | 持续 0.3-0.5 s |
+  | 允许后溜距离 | < 30 mm | 主观可接受 |
+  | 控制周期 | 10-20 ms | ESC 压力环 |
 
-  3. Implement with safety and security considerations
+  ## 5. 失效模式与安全机制
 
-  4. Validate per ISO 26262 requirements
+  - 坡度传感器/IMU 失效：无法估计坡度 → 禁用 HHC 或回退固定保守保持压力，点亮提示。
+  - 溜车/前窜：轮速反向/正向超阈值且持续 → 立即补压或退出跛行模式，报警。
+  - 油门/挡位 CAN 信号错误：经 E2E 保护；信号超时禁止释放。
+  - 驾驶员接管：踩油门/离合/再次踩刹车优先级最高，立即进入对应状态。
+  - 安全状态：不确定故障 → 退出 HHC，回到常规制动，驾驶员完全可控。
 
+  ## 6. 验证方法
 
-  ## Deliverables
+  - HIL：模拟 ±20% 坡、坡度传感器漂移、油门/挡位信号丢失、溜车场景。
+  - 整车坡道：±10%/±20% 坡反复起步，测量后溜距离（< 30 mm）、释放冲击（jerk < 3-5 m/s³）。
+  - 不同车型：手动挡离合结合点、自动挡蠕行、新能源电驱响应时间分别标定。
+  - 标准符合性：ECE R13-H / GB 21670、ISO 26262 安全目标验证与故障注入。
 
+  ## 7. 标定流程与整车匹配
 
-  - Technical specification
+  HHC 标定需在坡度、载荷与动力总成多维度展开：
+  1. 传感器零偏标定：静止状态下纵向加速度传感器零漂 < 0.05g；
+  2. 坡度门限与保持压力：±5%/±10%/±20% 坡下标定最小保持压力（防溜且不过度施加）；
+  3. 释放时机：分别标定手动挡（离合结合点行程）、自动挡（蠕行扭矩建立）与新能源（电机扭矩 20-100 ms 响应）；
+  4. 平顺性：测量释放冲击 jerk（< 3-5 m/s³）与后溜距离（< 30 mm）。
+  边界场景：坡道溜车后重新制动、坡道熄火/再启动、满载与拖挂工况均需覆盖。开启空调/能量回收受限导致扭矩下降时，释放时机需自适应调整。
 
-  - Implementation (C/C++/Model)
-
-  - Test cases and results
-
-  - Safety documentation
-
-  '
 constraints:
-- ISO 26262 functional safety compliance
-- Real-time performance requirements
-- Resource constraints (CPU/Memory)
-- AUTOSAR architecture adherence
+- 松刹保持时间有限（典型 1-3 s），超时须释放或切 EPB，避免长时间通电
+- 防溜车安全目标 ASIL-B/C，溜车距离需满足标定目标
+- 实时性：坡度估计与控制周期 10-20 ms
+- 驾驶员接管（油门/离合/踏板）优先级最高
+- 与 EPB/ESC/EMS/TCU 多 ECU 协同，接口超时需明确处理
 tools_required:
-- MATLAB/Simulink
-- Vector CANoe/CANalyzer
-- Static analyzer (Polyspace/Klocwork)
-- AUTOSAR toolchain
+- MATLAB/Simulink（HHC 状态机与坡度补偿建模）
+- Vector CANoe/CANalyzer（总线仿真、诊断与信号故障注入）
+- dSPACE/NI HIL（坡度/轮速/扭矩场景注入）
+- ETAS INCA（坡度门限、保持/释放参数标定）
+- Polyspace/Klocwork（静态代码分析）
+- AUTOSAR 工具链（SWC、Dem/DTC、FiM 配置）
 metadata:
-  author: Automotive Claude Code Agents
-  last_updated: '2026-03-19'
+  author: Automotive Engineering Expert Team
+  last_updated: '2026-12-10'
   maturity: production
-  complexity: intermediate
+  complexity: advanced
+  revision: '2.0 — 重写为实质技术内容'
 tags:
 - automotive
 - chassis
 - hill-hold
+- hill-start-assist
+- grade
+- esc
 - iso-26262
-- autosar
