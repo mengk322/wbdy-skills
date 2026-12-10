@@ -1,0 +1,5 @@
+# 统一仓库内所有 YAML / Markdown 为 LF 换行，覆盖 core.autocrlf=true
+# 避免因 Windows 检出产生 "LF will be replaced by CRLF" 警告
+*.yaml text eol=lf
+*.md text eol=lf
+SKILL.md text eol=lf
