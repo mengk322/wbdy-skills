@@ -1,0 +1,335 @@
+---
+name: ac-powertrain
+description: |
+  汽车领域「动力总成」技能包，来源 automotive-claude-code-agents。覆盖 300 份参考文件（battery-management / charging-systems / cvt-control / emissions-control / energy-management / ev-propulsion）。触发场景：动力总成相关的架构设计、需求合规、诊断分析、标准查询、代码审查与测试验证任务。
+description_en: |
+  Automotive Powertrain systems skill pack from automotive-claude-code-agents. 300 reference files covering powertrain. Use for automotive engineering tasks in this domain.
+license: MIT
+metadata:
+  source: https://gitee.com/standard-engineering/automotive-claude-code-agents
+  source-path: skills/powertrain
+  domain-zh: 动力总成
+  file-count: 300
+  pack-type: skill
+---
+
+# 汽车领域技能包：动力总成
+
+- 原始目录：`skills/powertrain`
+- 文件总数：**300**（YAML 300 / Markdown 0 / 其他 0）
+- 来源仓库：https://gitee.com/standard-engineering/automotive-claude-code-agents
+
+## 何时使用
+
+任务涉及 **动力总成** 时使用。典型场景：方案设计、标准条款查询、配置要点、代码审查、测试与评审。
+
+## 内容获取
+
+加载本技能后，用 Read 工具读取 `content/` 下的文件获取完整内容。文件较多时按文件名定位，不必全部读入。
+
+### YAML 定义
+
+- `content/battery-management-001.yaml` — battery-management
+- `content/battery-management-002.yaml` — battery-management
+- `content/battery-management-003.yaml` — battery-management
+- `content/battery-management-004.yaml` — battery-management
+- `content/battery-management-005.yaml` — battery-management
+- `content/battery-management-006.yaml` — battery-management
+- `content/battery-management-007.yaml` — battery-management
+- `content/battery-management-008.yaml` — battery-management
+- `content/battery-management-009.yaml` — battery-management
+- `content/battery-management-010.yaml` — battery-management
+- `content/battery-management-011.yaml` — battery-management
+- `content/battery-management-012.yaml` — battery-management
+- `content/battery-management-013.yaml` — battery-management
+- `content/battery-management-014.yaml` — battery-management
+- `content/battery-management-015.yaml` — battery-management
+- `content/battery-management-016.yaml` — battery-management
+- `content/battery-management-017.yaml` — battery-management
+- `content/battery-management-018.yaml` — battery-management
+- `content/battery-management-019.yaml` — battery-management
+- `content/battery-management-020.yaml` — battery-management
+- `content/charging-systems-001.yaml` — charging-systems
+- `content/charging-systems-002.yaml` — charging-systems
+- `content/charging-systems-003.yaml` — charging-systems
+- `content/charging-systems-004.yaml` — charging-systems
+- `content/charging-systems-005.yaml` — charging-systems
+- `content/charging-systems-006.yaml` — charging-systems
+- `content/charging-systems-007.yaml` — charging-systems
+- `content/charging-systems-008.yaml` — charging-systems
+- `content/charging-systems-009.yaml` — charging-systems
+- `content/charging-systems-010.yaml` — charging-systems
+- `content/charging-systems-011.yaml` — charging-systems
+- `content/charging-systems-012.yaml` — charging-systems
+- `content/charging-systems-013.yaml` — charging-systems
+- `content/charging-systems-014.yaml` — charging-systems
+- `content/charging-systems-015.yaml` — charging-systems
+- `content/charging-systems-016.yaml` — charging-systems
+- `content/charging-systems-017.yaml` — charging-systems
+- `content/charging-systems-018.yaml` — charging-systems
+- `content/charging-systems-019.yaml` — charging-systems
+- `content/charging-systems-020.yaml` — charging-systems
+- `content/cvt-control-001.yaml` — cvt-control
+- `content/cvt-control-002.yaml` — cvt-control
+- `content/cvt-control-003.yaml` — cvt-control
+- `content/cvt-control-004.yaml` — cvt-control
+- `content/cvt-control-005.yaml` — cvt-control
+- `content/cvt-control-006.yaml` — cvt-control
+- `content/cvt-control-007.yaml` — cvt-control
+- `content/cvt-control-008.yaml` — cvt-control
+- `content/cvt-control-009.yaml` — cvt-control
+- `content/cvt-control-010.yaml` — cvt-control
+- `content/cvt-control-011.yaml` — cvt-control
+- `content/cvt-control-012.yaml` — cvt-control
+- `content/cvt-control-013.yaml` — cvt-control
+- `content/cvt-control-014.yaml` — cvt-control
+- `content/cvt-control-015.yaml` — cvt-control
+- `content/cvt-control-016.yaml` — cvt-control
+- `content/cvt-control-017.yaml` — cvt-control
+- `content/cvt-control-018.yaml` — cvt-control
+- `content/cvt-control-019.yaml` — cvt-control
+- `content/cvt-control-020.yaml` — cvt-control
+- `content/emissions-control-001.yaml` — emissions-control
+- `content/emissions-control-002.yaml` — emissions-control
+- `content/emissions-control-003.yaml` — emissions-control
+- `content/emissions-control-004.yaml` — emissions-control
+- `content/emissions-control-005.yaml` — emissions-control
+- `content/emissions-control-006.yaml` — emissions-control
+- `content/emissions-control-007.yaml` — emissions-control
+- `content/emissions-control-008.yaml` — emissions-control
+- `content/emissions-control-009.yaml` — emissions-control
+- `content/emissions-control-010.yaml` — emissions-control
+- `content/emissions-control-011.yaml` — emissions-control
+- `content/emissions-control-012.yaml` — emissions-control
+- `content/emissions-control-013.yaml` — emissions-control
+- `content/emissions-control-014.yaml` — emissions-control
+- `content/emissions-control-015.yaml` — emissions-control
+- `content/emissions-control-016.yaml` — emissions-control
+- `content/emissions-control-017.yaml` — emissions-control
+- `content/emissions-control-018.yaml` — emissions-control
+- `content/emissions-control-019.yaml` — emissions-control
+- `content/emissions-control-020.yaml` — emissions-control
+- `content/energy-management-001.yaml` — energy-management
+- `content/energy-management-002.yaml` — energy-management
+- `content/energy-management-003.yaml` — energy-management
+- `content/energy-management-004.yaml` — energy-management
+- `content/energy-management-005.yaml` — energy-management
+- `content/energy-management-006.yaml` — energy-management
+- `content/energy-management-007.yaml` — energy-management
+- `content/energy-management-008.yaml` — energy-management
+- `content/energy-management-009.yaml` — energy-management
+- `content/energy-management-010.yaml` — energy-management
+- `content/energy-management-011.yaml` — energy-management
+- `content/energy-management-012.yaml` — energy-management
+- `content/energy-management-013.yaml` — energy-management
+- `content/energy-management-014.yaml` — energy-management
+- `content/energy-management-015.yaml` — energy-management
+- `content/energy-management-016.yaml` — energy-management
+- `content/energy-management-017.yaml` — energy-management
+- `content/energy-management-018.yaml` — energy-management
+- `content/energy-management-019.yaml` — energy-management
+- `content/energy-management-020.yaml` — energy-management
+- `content/ev-propulsion-001.yaml` — ev-propulsion
+- `content/ev-propulsion-002.yaml` — ev-propulsion
+- `content/ev-propulsion-003.yaml` — ev-propulsion
+- `content/ev-propulsion-004.yaml` — ev-propulsion
+- `content/ev-propulsion-005.yaml` — ev-propulsion
+- `content/ev-propulsion-006.yaml` — ev-propulsion
+- `content/ev-propulsion-007.yaml` — ev-propulsion
+- `content/ev-propulsion-008.yaml` — ev-propulsion
+- `content/ev-propulsion-009.yaml` — ev-propulsion
+- `content/ev-propulsion-010.yaml` — ev-propulsion
+- `content/ev-propulsion-011.yaml` — ev-propulsion
+- `content/ev-propulsion-012.yaml` — ev-propulsion
+- `content/ev-propulsion-013.yaml` — ev-propulsion
+- `content/ev-propulsion-014.yaml` — ev-propulsion
+- `content/ev-propulsion-015.yaml` — ev-propulsion
+- `content/ev-propulsion-016.yaml` — ev-propulsion
+- `content/ev-propulsion-017.yaml` — ev-propulsion
+- `content/ev-propulsion-018.yaml` — ev-propulsion
+- `content/ev-propulsion-019.yaml` — ev-propulsion
+- `content/ev-propulsion-020.yaml` — ev-propulsion
+- `content/fuel-injection-001.yaml` — fuel-injection
+- `content/fuel-injection-002.yaml` — fuel-injection
+- `content/fuel-injection-003.yaml` — fuel-injection
+- `content/fuel-injection-004.yaml` — fuel-injection
+- `content/fuel-injection-005.yaml` — fuel-injection
+- `content/fuel-injection-006.yaml` — fuel-injection
+- `content/fuel-injection-007.yaml` — fuel-injection
+- `content/fuel-injection-008.yaml` — fuel-injection
+- `content/fuel-injection-009.yaml` — fuel-injection
+- `content/fuel-injection-010.yaml` — fuel-injection
+- `content/fuel-injection-011.yaml` — fuel-injection
+- `content/fuel-injection-012.yaml` — fuel-injection
+- `content/fuel-injection-013.yaml` — fuel-injection
+- `content/fuel-injection-014.yaml` — fuel-injection
+- `content/fuel-injection-015.yaml` — fuel-injection
+- `content/fuel-injection-016.yaml` — fuel-injection
+- `content/fuel-injection-017.yaml` — fuel-injection
+- `content/fuel-injection-018.yaml` — fuel-injection
+- `content/fuel-injection-019.yaml` — fuel-injection
+- `content/fuel-injection-020.yaml` — fuel-injection
+- `content/hybrid-systems-001.yaml` — hybrid-systems
+- `content/hybrid-systems-002.yaml` — hybrid-systems
+- `content/hybrid-systems-003.yaml` — hybrid-systems
+- `content/hybrid-systems-004.yaml` — hybrid-systems
+- `content/hybrid-systems-005.yaml` — hybrid-systems
+- `content/hybrid-systems-006.yaml` — hybrid-systems
+- `content/hybrid-systems-007.yaml` — hybrid-systems
+- `content/hybrid-systems-008.yaml` — hybrid-systems
+- `content/hybrid-systems-009.yaml` — hybrid-systems
+- `content/hybrid-systems-010.yaml` — hybrid-systems
+- `content/hybrid-systems-011.yaml` — hybrid-systems
+- `content/hybrid-systems-012.yaml` — hybrid-systems
+- `content/hybrid-systems-013.yaml` — hybrid-systems
+- `content/hybrid-systems-014.yaml` — hybrid-systems
+- `content/hybrid-systems-015.yaml` — hybrid-systems
+- `content/hybrid-systems-016.yaml` — hybrid-systems
+- `content/hybrid-systems-017.yaml` — hybrid-systems
+- `content/hybrid-systems-018.yaml` — hybrid-systems
+- `content/hybrid-systems-019.yaml` — hybrid-systems
+- `content/hybrid-systems-020.yaml` — hybrid-systems
+- `content/ice-control-001.yaml` — ice-control
+- `content/ice-control-002.yaml` — ice-control
+- `content/ice-control-003.yaml` — ice-control
+- `content/ice-control-004.yaml` — ice-control
+- `content/ice-control-005.yaml` — ice-control
+- `content/ice-control-006.yaml` — ice-control
+- `content/ice-control-007.yaml` — ice-control
+- `content/ice-control-008.yaml` — ice-control
+- `content/ice-control-009.yaml` — ice-control
+- `content/ice-control-010.yaml` — ice-control
+- `content/ice-control-011.yaml` — ice-control
+- `content/ice-control-012.yaml` — ice-control
+- `content/ice-control-013.yaml` — ice-control
+- `content/ice-control-014.yaml` — ice-control
+- `content/ice-control-015.yaml` — ice-control
+- `content/ice-control-016.yaml` — ice-control
+- `content/ice-control-017.yaml` — ice-control
+- `content/ice-control-018.yaml` — ice-control
+- `content/ice-control-019.yaml` — ice-control
+- `content/ice-control-020.yaml` — ice-control
+- `content/ignition-systems-001.yaml` — ignition-systems
+- `content/ignition-systems-002.yaml` — ignition-systems
+- `content/ignition-systems-003.yaml` — ignition-systems
+- `content/ignition-systems-004.yaml` — ignition-systems
+- `content/ignition-systems-005.yaml` — ignition-systems
+- `content/ignition-systems-006.yaml` — ignition-systems
+- `content/ignition-systems-007.yaml` — ignition-systems
+- `content/ignition-systems-008.yaml` — ignition-systems
+- `content/ignition-systems-009.yaml` — ignition-systems
+- `content/ignition-systems-010.yaml` — ignition-systems
+- `content/ignition-systems-011.yaml` — ignition-systems
+- `content/ignition-systems-012.yaml` — ignition-systems
+- `content/ignition-systems-013.yaml` — ignition-systems
+- `content/ignition-systems-014.yaml` — ignition-systems
+- `content/ignition-systems-015.yaml` — ignition-systems
+- `content/ignition-systems-016.yaml` — ignition-systems
+- `content/ignition-systems-017.yaml` — ignition-systems
+- `content/ignition-systems-018.yaml` — ignition-systems
+- `content/ignition-systems-019.yaml` — ignition-systems
+- `content/ignition-systems-020.yaml` — ignition-systems
+- `content/inverter-control-001.yaml` — inverter-control
+- `content/inverter-control-002.yaml` — inverter-control
+- `content/inverter-control-003.yaml` — inverter-control
+- `content/inverter-control-004.yaml` — inverter-control
+- `content/inverter-control-005.yaml` — inverter-control
+- `content/inverter-control-006.yaml` — inverter-control
+- `content/inverter-control-007.yaml` — inverter-control
+- `content/inverter-control-008.yaml` — inverter-control
+- `content/inverter-control-009.yaml` — inverter-control
+- `content/inverter-control-010.yaml` — inverter-control
+- `content/inverter-control-011.yaml` — inverter-control
+- `content/inverter-control-012.yaml` — inverter-control
+- `content/inverter-control-013.yaml` — inverter-control
+- `content/inverter-control-014.yaml` — inverter-control
+- `content/inverter-control-015.yaml` — inverter-control
+- `content/inverter-control-016.yaml` — inverter-control
+- `content/inverter-control-017.yaml` — inverter-control
+- `content/inverter-control-018.yaml` — inverter-control
+- `content/inverter-control-019.yaml` — inverter-control
+- `content/inverter-control-020.yaml` — inverter-control
+- `content/motor-control-001.yaml` — motor-control
+- `content/motor-control-002.yaml` — motor-control
+- `content/motor-control-003.yaml` — motor-control
+- `content/motor-control-004.yaml` — motor-control
+- `content/motor-control-005.yaml` — motor-control
+- `content/motor-control-006.yaml` — motor-control
+- `content/motor-control-007.yaml` — motor-control
+- `content/motor-control-008.yaml` — motor-control
+- `content/motor-control-009.yaml` — motor-control
+- `content/motor-control-010.yaml` — motor-control
+- `content/motor-control-011.yaml` — motor-control
+- `content/motor-control-012.yaml` — motor-control
+- `content/motor-control-013.yaml` — motor-control
+- `content/motor-control-014.yaml` — motor-control
+- `content/motor-control-015.yaml` — motor-control
+- `content/motor-control-016.yaml` — motor-control
+- `content/motor-control-017.yaml` — motor-control
+- `content/motor-control-018.yaml` — motor-control
+- `content/motor-control-019.yaml` — motor-control
+- `content/motor-control-020.yaml` — motor-control
+- `content/thermal-management-001.yaml` — thermal-management
+- `content/thermal-management-002.yaml` — thermal-management
+- `content/thermal-management-003.yaml` — thermal-management
+- `content/thermal-management-004.yaml` — thermal-management
+- `content/thermal-management-005.yaml` — thermal-management
+- `content/thermal-management-006.yaml` — thermal-management
+- `content/thermal-management-007.yaml` — thermal-management
+- `content/thermal-management-008.yaml` — thermal-management
+- `content/thermal-management-009.yaml` — thermal-management
+- `content/thermal-management-010.yaml` — thermal-management
+- `content/thermal-management-011.yaml` — thermal-management
+- `content/thermal-management-012.yaml` — thermal-management
+- `content/thermal-management-013.yaml` — thermal-management
+- `content/thermal-management-014.yaml` — thermal-management
+- `content/thermal-management-015.yaml` — thermal-management
+- `content/thermal-management-016.yaml` — thermal-management
+- `content/thermal-management-017.yaml` — thermal-management
+- `content/thermal-management-018.yaml` — thermal-management
+- `content/thermal-management-019.yaml` — thermal-management
+- `content/thermal-management-020.yaml` — thermal-management
+- `content/transmission-001.yaml` — transmission
+- `content/transmission-002.yaml` — transmission
+- `content/transmission-003.yaml` — transmission
+- `content/transmission-004.yaml` — transmission
+- `content/transmission-005.yaml` — transmission
+- `content/transmission-006.yaml` — transmission
+- `content/transmission-007.yaml` — transmission
+- `content/transmission-008.yaml` — transmission
+- `content/transmission-009.yaml` — transmission
+- `content/transmission-010.yaml` — transmission
+- `content/transmission-011.yaml` — transmission
+- `content/transmission-012.yaml` — transmission
+- `content/transmission-013.yaml` — transmission
+- `content/transmission-014.yaml` — transmission
+- `content/transmission-015.yaml` — transmission
+- `content/transmission-016.yaml` — transmission
+- `content/transmission-017.yaml` — transmission
+- `content/transmission-018.yaml` — transmission
+- `content/transmission-019.yaml` — transmission
+- `content/transmission-020.yaml` — transmission
+- `content/turbocharger-control-001.yaml` — turbocharger-control
+- `content/turbocharger-control-002.yaml` — turbocharger-control
+- `content/turbocharger-control-003.yaml` — turbocharger-control
+- `content/turbocharger-control-004.yaml` — turbocharger-control
+- `content/turbocharger-control-005.yaml` — turbocharger-control
+- `content/turbocharger-control-006.yaml` — turbocharger-control
+- `content/turbocharger-control-007.yaml` — turbocharger-control
+- `content/turbocharger-control-008.yaml` — turbocharger-control
+- `content/turbocharger-control-009.yaml` — turbocharger-control
+- `content/turbocharger-control-010.yaml` — turbocharger-control
+- `content/turbocharger-control-011.yaml` — turbocharger-control
+- `content/turbocharger-control-012.yaml` — turbocharger-control
+- `content/turbocharger-control-013.yaml` — turbocharger-control
+- `content/turbocharger-control-014.yaml` — turbocharger-control
+- `content/turbocharger-control-015.yaml` — turbocharger-control
+- `content/turbocharger-control-016.yaml` — turbocharger-control
+- `content/turbocharger-control-017.yaml` — turbocharger-control
+- `content/turbocharger-control-018.yaml` — turbocharger-control
+- `content/turbocharger-control-019.yaml` — turbocharger-control
+- `content/turbocharger-control-020.yaml` — turbocharger-control
+
+## 说明
+
+本技能由开源仓库自动转化，仅作知识参考。标准条款、安全等级与合规结论请以正式发布文本为准。
